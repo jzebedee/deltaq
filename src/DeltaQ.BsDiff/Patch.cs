@@ -57,9 +57,14 @@ public static class Patch
         {
             // check patch stream capabilities
             if (!headerStream.CanRead)
+            {
                 throw new ArgumentException("Patch stream must be readable", nameof(openPatchStream));
+            }
+
             if (!headerStream.CanSeek)
+            {
                 throw new ArgumentException("Patch stream must be seekable", nameof(openPatchStream));
+            }
 
             Span<byte> header = stackalloc byte[HeaderSize];
             headerStream.Read(header);
@@ -67,7 +72,9 @@ public static class Patch
             // check for appropriate magic
             var signature = header.ReadPackedLong();
             if (signature != Signature)
+            {
                 throw new InvalidOperationException("Corrupt patch");
+            }
 
             // read lengths from header
             controlLength = header[HeaderOffsetCtrl..].ReadPackedLong();
@@ -75,7 +82,9 @@ public static class Patch
             newSize = header[HeaderOffsetNewData..].ReadPackedLong();
 
             if (controlLength < 0 || diffLength < 0 || newSize < 0)
+            {
                 throw new InvalidOperationException("Corrupt patch");
+            }
         }
 
         // prepare to read three parts of the patch in parallel
@@ -95,11 +104,19 @@ public static class Patch
     private static void ApplyInternal(long newSize, Stream input, Stream ctrl, Stream diff, Stream extra, Stream output, int bufferSize = 0x1000)
     {
         if (!input.CanRead)
+        {
             throw new ArgumentException("Input stream must be readable", nameof(input));
+        }
+
         if (!input.CanSeek)
+        {
             throw new ArgumentException("Input stream must be seekable", nameof(input));
+        }
+
         if (!output.CanWrite)
+        {
             throw new ArgumentException("Output stream must be writable", nameof(output));
+        }
 
         using (ctrl)
         using (diff)
@@ -127,7 +144,9 @@ public static class Patch
 
                 // sanity-check
                 if (output.Position + addSize > newSize)
+                {
                     throw new InvalidOperationException("Corrupt patch");
+                }
 
                 // read diff string in chunks
 
@@ -137,11 +156,15 @@ public static class Patch
                     var inputBytesRead = input.Read(inputBuffer.SliceUpTo((int)addSize));
 
                     if (inputBytesRead != diffBytesRead)
+                    {
                         throw new InvalidOperationException("Corrupt patch");
+                    }
 
                     // add old data to diff string
                     for (var i = 0; i < diffBytesRead; i++)
+                    {
                         diffBuffer[i] += inputBuffer[i];
+                    }
 
                     output.Write(diffBuffer[..diffBytesRead]);
                     addSize -= diffBytesRead;
@@ -149,7 +172,9 @@ public static class Patch
 
                 // sanity-check
                 if (output.Position + copySize > newSize)
+                {
                     throw new InvalidOperationException("Corrupt patch");
+                }
 
                 // read extra string in chunks
                 while (copySize > 0)
