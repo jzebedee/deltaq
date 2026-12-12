@@ -12,10 +12,11 @@ Available at
 https://raw.githubusercontent.com/Humanizr/Humanizer/main/LICENSE
 
 
-License notice for Microsoft.Extensions.CommandLineUtils
+License notice for System.CommandLine
 -------------------------------
 
-Licensed under the MICROSOFT .NET LIBRARY license.
+Copyright (c) .NET Foundation and Contributors
+Licensed under the MIT license.
 
 Available at
-https://www.microsoft.com/web/webpi/eula/net_library_eula_enu.htm
+https://github.com/dotnet/command-line-api/blob/main/LICENSE
