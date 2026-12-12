@@ -44,7 +44,15 @@ jobs:
         if-no-files-found: error
     - name: Dry-run both feeds (no credentials or network push)
       if: github.event_name == 'workflow_dispatch'
-      run: bash .github/scripts/push-packages.sh dry-run pkg
+      run: |
+        for feed in github nuget; do
+          destination="$RUNNER_TEMP/deltaq-$feed"
+          mkdir "$destination"
+          dotnet nuget push pkg/*.nupkg --source "$destination" --no-symbols
+          for package in pkg/*.nupkg; do
+            cmp "$package" "$destination/${package##*/}"
+          done
+        done
 
   publish:
     if: (github.event_name == 'release' && !github.event.release.prerelease) || (github.event_name == 'workflow_dispatch' && inputs.verify_nuget_login)
@@ -77,9 +85,9 @@ jobs:
       if: github.event_name == 'release'
       env:
         NUGET_API_KEY: ${{ secrets.GITHUB_TOKEN }}
-      run: bash .github/scripts/push-packages.sh github pkg
+      run: dotnet nuget push pkg/*.nupkg --source https://nuget.pkg.github.com/jzebedee/index.json --skip-duplicate --no-symbols
     - name: Publish to NuGet.org
       if: github.event_name == 'release'
       env:
         NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-      run: bash .github/scripts/push-packages.sh nuget pkg
+      run: dotnet nuget push pkg/*.nupkg --source https://api.nuget.org/v3/index.json --skip-duplicate
