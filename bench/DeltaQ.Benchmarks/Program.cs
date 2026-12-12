@@ -12,7 +12,7 @@ if (args.Length > 0 && args[0] == "etl")
     args = args[1..];
     var bdnDefaults = (ClrTraceEventParser.Keywords)167993uL;
     var keywords = bdnDefaults | ClrTraceEventParser.Keywords.GCSampledObjectAllocationHigh | ClrTraceEventParser.Keywords.Threading;
-    var providers = new (Guid, TraceEventLevel, ulong, TraceEventProviderOptions)[]
+    var providers = new (Guid, TraceEventLevel, ulong, TraceEventProviderOptions?)[]
     {
     (ClrTraceEventParser.ProviderGuid, TraceEventLevel.Verbose, (ulong)keywords, new TraceEventProviderOptions
     {
