@@ -280,8 +280,6 @@ The suffix-sort code did not change after round 1, so the round-1 sort results s
 
 ### Measurement noise
 
-### Measurement noise
-
 random-4K came out `Slower` for three different candidates while other small inputs did not, and each job runs
 in one process (`LaunchCount=1`). With `--launchCount 3` both disputed candidates came out `Faster`/`Same` there, so
 small-input verdicts rely on the 3-launch runs.
