@@ -14,7 +14,7 @@ public class AbBenchmarks
 {
     private const int Seed = 63 * 13 * 63 * 13;
 
-    [Params("random-4K", "random-1M", "repetitive-1M")]
+    [Params("random-256", "random-4K", "random-32K", "random-1M", "repetitive-1M")]
     public string Input { get; set; } = "";
 
     private byte[] _text = [];
@@ -63,8 +63,12 @@ public class AbBenchmarks
         var rand = new Random(seed);
         switch (name)
         {
+            case "random-256":
+                return Random(rand, 256);
             case "random-4K":
                 return Random(rand, 4 * 1024);
+            case "random-32K":
+                return Random(rand, 32 * 1024);
             case "random-1M":
                 return Random(rand, 1024 * 1024);
             case "repetitive-1M":
