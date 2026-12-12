@@ -69,6 +69,46 @@ Verdicts: **kept** (branch retained), **superseded**, **ineffective**, **pending
 
 ## Candidates
 
-| Candidate | Source | Status |
-|---|---|---|
-| `cand/ldss-bucket-lifetime` | `perf` `246de40` | pending |
+Each candidate is a local branch `cand/<name>`. Stacked candidates are measured against their parent branch, so
+each row isolates one change. Full reports: `bench/results/<name>/report.md`, branch tables: `branches.md`.
+
+| Candidate | Source | Parent (baseline) | Status |
+|---|---|---|---|
+| `cand/ldss-bucket-lifetime` | `perf` `246de40` | `consolidate-bench` | **kept** |
+| `cand/ldss-perf` | `perf` `a20fc8c 77fdcba bb6892c d062afa fbce270 06c511c` + SA indexing from `246de40` | `cand/ldss-bucket-lifetime` | pending confirmation |
+| `cand/ldss-breakup` | `perf_breakup_sort_typeBstar[_construct_SA]` refactors | `cand/ldss-perf` | pending (variant without `AggressiveOptimization` queued) |
+| `cand/unsafe-offset-accessor` | `stash@{4}` `Ref<T>` accessor, applied to `TdPAStarAccessor` | `consolidate-bench` | pending confirmation |
+| `cand/bsdiff-patch` | `perf` Patch commits + `stash@{0}` Patch parts | `consolidate-bench` | pending |
+| `cand/bsdiff-diff` | `perf` Diff commits + `stash@{0}` Diff parts | `cand/bsdiff-patch` | pending |
+| `cand/bsdiff-matchlength` | AVX2 match length from `intrinsic_ilog2` `34571ea` | `consolidate-bench` | pending |
+| `cand/adaptive-sort` | `perf` `1e2ba9e 76da094 81d2e57` | `consolidate-bench` | pending |
+
+### `cand/ldss-bucket-lifetime` — kept
+
+Correctness fix (see Findings). On LDSS, Mann-Whitney marks it `Faster` on random-256 (131.5 → 101.0 µs),
+random-4K (201.1 → 181.9 µs) and random-32K (770.0 → 676.0 µs); 1M inputs are `Same`, nothing is `Slower`.
+SAIS/GoSAIS, unaffected by the change, are `Same` everywhere (a control). Conditional branches in LDSS: 2383 → 2376.
+
+### `cand/ldss-perf`
+
+Against `cand/ldss-bucket-lifetime`: random-1M `Faster` (32.3 → 27.4 ms, 0.85); random-256, random-32K and
+repetitive-1M `Same`; random-4K `Slower` (176.7 → 195.3 µs, 1.11). Conditional branches: 1093 → 977 (−116), mostly
+`tr_introsort` (430 → 387), `ss_mintrosort` (405 → 368) and `divsufsort` (74 → 47). The random-4K result needs a
+3-launch confirmation (see below). The port turns `TrStack.Push`'s `Trace.Assert` into `Debug.Assert`, as in the source.
+
+### `cand/ldss-breakup`
+
+Against `cand/ldss-perf`: `Slower` on random-256 (1.18), random-4K (1.16) and random-32K (1.09); 1M inputs `Same`.
+Conditional branches 1009 → 1012. The breakup puts `[MethodImpl(AggressiveOptimization)]` on `sort_typeBstar`, which
+opts it out of tiered compilation and dynamic PGO; a variant without it is queued to check the refactor on its own.
+
+### `cand/unsafe-offset-accessor`
+
+Against `consolidate-bench`: speed `Same` on 4 of 5 inputs, random-4K `Slower` (1.15). Conditional branches
+1094 → 1028 (`ss_mintrosort` 405 → 340: bounds checks removed). Uses `MemoryMarshal.GetReference` + `Unsafe.Add`
+on net*, which contradicts the README's "100% safe, managed code".
+
+### Measurement noise
+
+random-4K came out `Slower` for three different candidates while other small inputs did not, and each job runs
+in one process (`LaunchCount=1`). Disputed small-input results are re-run with `--launchCount 3`.
