@@ -11,7 +11,7 @@ using CommunityToolkit.HighPerformance.Buffers;
 namespace DeltaQ.SuffixSorting.LibDivSufSort;
 using static Crosscheck;
 using static Utils;
-using SsStackItem = System.ValueTuple<SAPtr, SAPtr, SAPtr, Idx>;//(SAPtr a, SAPtr b, SAPtr c, Idx d);
+using SsStackItem = System.ValueTuple<SAPtr, SAPtr, SAPtr, Idx>;
 
 internal static class SsSort
 {
@@ -161,6 +161,8 @@ internal static class SsSort
         var U2 = depth + SAp2[p2];
         var U1n = SAp1[p1 + 1] + 2;
         var U2n = SAp2[p2 + 1] + 2;
+        //Trace.WriteLineIf(U1n - U1 > 12, $"U1: {(U1n - U1)}");
+        //Trace.WriteLineIf(U2n - U2 > 12, $"U2: {(U2n - U2)}");
         //return T[U1..U1n].SequenceCompareTo(T[U2..U2n]);
 
         while ((U1 < U1n) && (U2 < U2n) && (T[U1] == T[U2]))
@@ -907,7 +909,7 @@ internal static class SsSort
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Push(SAPtr a, SAPtr b, SAPtr c, Idx d)
         {
-            Trace.Assert(Size < Items.Length);
+            Debug.Assert(Size < Items.Length);
             ref SsStackItem item = ref Items[Size++];
             item = (a, b, c, d);
         }
@@ -994,7 +996,7 @@ internal static class SsSort
                     a += 1;
                 }
 
-                if (TdPAStar.AsOffset(PA[SA[first]] - 1) < v)
+                if (TdPAStar[first, -1] < v)
                 {
                     first = ss_partition(SA, partitionOffset, first, a, depth);
                 }
@@ -1204,7 +1206,7 @@ internal static class SsSort
 
                 a = first + (b - a);
                 c = last - (d - c);
-                b = v <= TdPAStar.AsOffset(PA[SA[a]] - 1) ? a : ss_partition(SA, partitionOffset, a, c, depth);
+                b = v <= TdPAStar[a, -1] ? a : ss_partition(SA, partitionOffset, a, c, depth);
 
                 if ((a - first) <= (last - c))
                 {
@@ -1258,7 +1260,7 @@ internal static class SsSort
             else
             {
                 limit += 1;
-                if (TdPAStar.AsOffset(PA[SA[first]] - 1) < v)
+                if (TdPAStar[first, -1] < v)
                 {
                     first = ss_partition(SA, partitionOffset, first, last, depth);
                     limit = ss_ilg(last - first);
@@ -1275,7 +1277,7 @@ internal static class SsSort
     private static SAPtr ss_pivot(Text T, Idx Td, ReadOnlySpan<int> SA, SAPtr PA, SAPtr first, SAPtr last)
     {
         Idx t = last - first;
-        SAPtr middle = first + (t / 2);
+        SAPtr middle = first + (t >> 1);
 
         var get = new TdPAStarAccessor(T, SA, PA, Td);
         if (t <= 512)
@@ -1498,14 +1500,14 @@ internal static class SsSort
         if ((size % 2) == 0)
         {
             m -= 1;
-            if (T[PA[SA[m / 2]]] < T[PA[SA[m]]])
+            if (T[PA[SA[m >> 1]]] < T[PA[SA[m]]])
             {
-                SA.Swap(m, m / 2);
+                SA.Swap(m, m >> 1);
             }
         }
 
         // LADY
-        for (i = (m / 2) - 1; i >= 0; i--)
+        for (i = (m >> 1) - 1; i >= 0; i--)
         {
             ss_fixdown(T, PA, SA, i, m);
         }

@@ -9,14 +9,16 @@ internal readonly ref struct TdPAStarAccessor(Text T, ReadOnlySpan<int> SA, int 
 {
     private readonly ReadOnlySpan<byte> _TO = T;
     private readonly ReadOnlySpan<int> _SA = SA;
-    private readonly ReadOnlySpan<int> _PA = SA[partitionOffset..];
 
-    public readonly int this[int index]
+    public ref readonly byte this[int index]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => _TO[_PA[_SA[index]] + tdOffset];
+        get => ref _TO[tdOffset + _SA[partitionOffset + _SA[index]]];
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly int AsOffset(int index) => _TO[index + tdOffset];
+    public ref readonly byte this[int index, int offset]
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ref _TO[tdOffset + _SA[partitionOffset + _SA[index]] + offset];
+    }
 }
