@@ -83,6 +83,48 @@ public class BsPatchTests
         AssertCorrupt([], patch);
     }
 
+    // bspatch fuzz finding: SharpZipLib's BZip2 decoder throws IndexOutOfRangeException on this control block
+    private const string FuzzCrashPatch = "QlNESUZGNDAtAAAAAAAAAGgAAAAAAAAAQwQAAAAAAABCWmg5MUFZJlNZFgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoF7IAAADZABEABAACAAgACGaaDNNAqPF3JFOFCQFqBeyAEJaaDkxQVkmU1kjzbzkAAAC/e/BpUJRAECCAAAEQAAAAigAEgAgAAQQECAAEAARIABBBIeoDJoPJNihQADQAAJfrVK0S3nDrDLSogIC5ADkKlQg+La8gszHDGcSgvxdyRThQkCPNvOQQlpoORdyRThQkAAAAAA=";
+
+    [Fact]
+    public void BsPatchRejectsFuzzFoundCorruptCompressedBlock()
+        => AssertCorrupt([], Convert.FromBase64String(FuzzCrashPatch));
+
+    [Fact]
+    public void BsPatchRejectsEveryCorruptedOrTruncatedPatchCleanly()
+    {
+        var oldData = GetRandomFilledBuffer(0x200);
+        var newData = (byte[])oldData.Clone();
+        newData[0x40] ^= 0x5A;
+        var ms = new MemoryStream();
+        Diff.Create(oldData, newData, ms, new SuffixSorting.SAIS.SAIS());
+        var patch = ms.ToArray();
+
+        var task = Task.Run(() =>
+        {
+            for (int i = 0; i < patch.Length; i++)
+            {
+                var corrupted = (byte[])patch.Clone();
+                corrupted[i] ^= 0xFF;
+                ApplyOrRejectAsCorrupt(oldData, corrupted);
+                ApplyOrRejectAsCorrupt(oldData, patch.AsSpan(0, i).ToArray());
+            }
+        });
+        Assert.True(task.Wait(TimeSpan.FromSeconds(60)), "Patch.Apply did not finish");
+        task.GetAwaiter().GetResult();
+
+        static void ApplyOrRejectAsCorrupt(byte[] oldData, byte[] patch)
+        {
+            try
+            {
+                Patch.Apply(oldData, patch, new MemoryStream());
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+    }
+
     /// <summary>
     /// Applies the patch on a worker thread; returns bytes it allocated (0 on .NET Framework, which cannot measure it).
     /// Fails if it hangs or does not throw "Corrupt patch".
