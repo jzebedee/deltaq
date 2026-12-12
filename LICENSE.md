@@ -6,6 +6,6 @@ Please review the third party notices distributed with DeltaQ for more informati
 
 ## DeltaQ License
 
-Copyright &copy; 2014-2021 J. Zebedee
+Copyright &copy; 2014-2023 J. Zebedee
 
-DeltaQ is released under the terms of the [Reciprocal Public License 1.5 (RPL-1.5)](https://www.opensource.org/licenses/rpl1.5.txt).
+DeltaQ is released under the terms of the [Reciprocal Public License 1.5 (RPL-1.5)](https://opensource.org/license/rpl-1-5/).
