@@ -1634,10 +1634,10 @@ internal static class SsSort
     => x switch
     {
         >= (SS_BLOCKSIZE * SS_BLOCKSIZE) => SS_BLOCKSIZE,
-#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP2_0_OR_GREATER
-        _ => (int)MathF.Sqrt(x)
-#else
+#if !NET
         _ => (int)Math.Sqrt(x)
+#else
+        _ => (int)MathF.Sqrt(x)
 #endif
     };
 #endif

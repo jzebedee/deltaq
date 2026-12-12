@@ -37,7 +37,6 @@ public class Log2Benchmarks
         GC.KeepAlive(y);
     }
 
-#if NETCOREAPP3_0_OR_GREATER
     [ArgumentsSource(nameof(Numbers))]
     [Benchmark]
     public void MathLog2(int i)
@@ -69,7 +68,6 @@ public class Log2Benchmarks
         Idx y = MathF.ILogB(i);
         GC.KeepAlive(y);
     }
-#endif
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static int tr_ilg_core(int n)

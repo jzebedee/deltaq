@@ -21,13 +21,7 @@ public abstract class SAISTester
         var rand = new Random(63 * 13 * 63 * 13);
 
         var owner = SpanOwner<byte>.Allocate(size);
-#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP2_1_OR_GREATER
         rand.NextBytes(owner.Span);
-#else
-        var buf = new byte[size];
-        rand.NextBytes(buf);
-        buf.CopyTo(owner.Span);
-#endif
 
         return owner;
     }

@@ -1,0 +1,24 @@
+<Project>
+
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <!-- Polyfill: include ArgumentNullException.ThrowIfNull and friends -->
+    <PolyArgumentExceptions>true</PolyArgumentExceptions>
+  </PropertyGroup>
+
+  <!--
+    Legacy (netstandard2.0 / .NET Framework) support is confined to these blocks: source-only polyfills supply the
+    modern BCL APIs (ArgumentNullException.ThrowIfNull, MemoryExtensions.CommonPrefixLength, Span overloads,
+    compiler attributes, ...) so shared code is written against modern .NET without conditional compilation.
+  -->
+  <ItemGroup Condition="'$(TargetFrameworkIdentifier)' != '.NETCoreApp'">
+    <PackageReference Include="Polyfill" Version="12.0.0" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+    <PackageReference Include="System.Memory" Version="4.6.3" />
+  </ItemGroup>
+
+  <!-- ValueTuple is inbox in netstandard2.0 and net47+, but not net462 -->
+  <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework'">
+    <PackageReference Include="System.ValueTuple" Version="4.6.2" />
+  </ItemGroup>
+
+</Project>

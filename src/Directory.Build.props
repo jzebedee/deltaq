@@ -1,0 +1,38 @@
+<Project>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <!-- netstandard2.0 + net462 for legacy consumers; net10.0 + net11.0 are the performance targets -->
+    <TargetFrameworks>netstandard2.0;net462;net10.0;net11.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+
+    <Product>DeltaQ</Product>
+    <Authors>jzebedee</Authors>
+    <VersionPrefix>2.1.0</VersionPrefix>
+    <PackageProjectUrl>https://github.com/jzebedee/deltaq</PackageProjectUrl>
+    <PackageIcon>dq.png</PackageIcon>
+    <PackageLicenseExpression>RPL-1.5</PackageLicenseExpression>
+
+    <!-- Source Link (built into the SDK) -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <!-- Trimming Support -->
+  <PropertyGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net6.0'))">
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <!-- NuGet Icon -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../assets/dq.png" Link="dq.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+</Project>

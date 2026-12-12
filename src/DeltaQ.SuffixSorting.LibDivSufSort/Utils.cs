@@ -1,5 +1,6 @@
 ﻿//#define ISQRT_LOOKUP
-#if !NETCOREAPP3_0_OR_GREATER
+#if !NET
+// BitOperations.Log2 is unavailable on netstandard2.0 / .NET Framework
 #define ILOG2_LOOKUP
 #endif
 using System;
@@ -27,25 +28,7 @@ internal static class Utils
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int FastLog2(int n)
-#if NETCOREAPP3_0_OR_GREATER
         => BitOperations.Log2((uint)n);
-#else
-    {
-        int r = 0xFFFF - n >> 31 & 0x10;
-        n >>= r;
-        int shift = 0xFF - n >> 31 & 0x8;
-        n >>= shift;
-        r |= shift;
-        shift = 0xF - n >> 31 & 0x4;
-        n >>= shift;
-        r |= shift;
-        shift = 0x3 - n >> 31 & 0x2;
-        n >>= shift;
-        r |= shift;
-        r |= (n >> 1);
-        return r;
-    }
-#endif
 #endif
 
     /// <summary>
