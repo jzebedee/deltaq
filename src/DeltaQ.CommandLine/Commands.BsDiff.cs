@@ -19,10 +19,11 @@ internal static partial class Commands
         var deltaFileArg = new Argument<string>("deltafile") { Description = "Delta file (output)" };
         var algoOpt = new Option<string>("--suffix-sort", "-ss")
         {
-            Description = "Suffix sort library: [sais], [divsufsort]",
+            Description = "Suffix sort library: [adaptive], [sais], [gosais], [divsufsort]",
             HelpName = "LIB",
         };
-        algoOpt.AcceptOnlyFromAmong("sais", "divsufsort");
+        algoOpt.AcceptOnlyFromAmong("adaptive", "sais", "gosais", "divsufsort");
+        var quietOpt = new Option<bool>("--quiet", "-q") { Description = "Suppress output" };
 
         var command = new Command("bsdiff", "Generate a BSDIFF-compatible delta (difference) between two files")
         {
@@ -30,6 +31,7 @@ internal static partial class Commands
             newFileArg,
             deltaFileArg,
             algoOpt,
+            quietOpt,
         };
 
         command.SetAction(parseResult =>
@@ -41,17 +43,24 @@ internal static partial class Commands
             ISuffixSort sort = algo switch
             {
                 "sais" => new SAIS(),
+                "gosais" => new GoSAIS(),
                 "divsufsort" => new LibDivSufSort(),
                 _ => GetDefaultSort()
             };
-            Console.WriteLine("Generating BsDiff delta between");
-            Console.WriteLine($@"Old file: ""{oldFile}""");
-            Console.WriteLine($@"New file: ""{newFile}""");
+            var quiet = parseResult.GetValue(quietOpt);
+            void WriteLine(string line = "")
+            {
+                if (!quiet) Console.WriteLine(line);
+            }
+
+            WriteLine("Generating BsDiff delta between");
+            WriteLine($@"Old file: ""{oldFile}""");
+            WriteLine($@"New file: ""{newFile}""");
             if (algo is not null)
             {
-                Console.WriteLine($"with suffix sort {sort.GetType().Name}");
+                WriteLine($"with suffix sort {sort.GetType().Name}");
             }
-            Console.WriteLine();
+            WriteLine();
             try
             {
                 Stopwatch sw;
@@ -64,11 +73,14 @@ internal static partial class Commands
                     sw.Stop();
                 }
 
-                Console.WriteLine($"Finished in {sw.Elapsed.Humanize()} [{sw.Elapsed}]");
-                Console.WriteLine($@"Delta file: ""{deltaFile}""");
-                var deltaFileInfo = new FileInfo(deltaFile);
-                var deltaFileRatio = (double)deltaFileInfo.Length / (new FileInfo(oldFile).Length + new FileInfo(newFile).Length);
-                Console.WriteLine($@"Delta size: {deltaFileInfo.Length.Bytes()} ({deltaFileRatio:0.00%})");
+                WriteLine($"Finished in {sw.Elapsed.Humanize()} [{sw.Elapsed}]");
+                WriteLine($@"Delta file: ""{deltaFile}""");
+                if (!quiet)
+                {
+                    var deltaFileInfo = new FileInfo(deltaFile);
+                    var deltaFileRatio = (double)deltaFileInfo.Length / (new FileInfo(oldFile).Length + new FileInfo(newFile).Length);
+                    WriteLine($@"Delta size: {deltaFileInfo.Length.Bytes()} ({deltaFileRatio:0.00%})");
+                }
             }
             catch
             {

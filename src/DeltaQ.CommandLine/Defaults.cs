@@ -1,10 +1,9 @@
-﻿using DeltaQ.SuffixSorting;
-using DeltaQ.SuffixSorting.LibDivSufSort;
+using DeltaQ.SuffixSorting;
 
 namespace DeltaQ.CommandLine;
 
 internal static class Defaults
 {
-    public static ISuffixSort GetDefaultSort() => new LibDivSufSort();
+    public static ISuffixSort GetDefaultSort() => new AdaptiveSuffixSort();
 
 }
