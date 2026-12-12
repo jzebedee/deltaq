@@ -245,9 +245,40 @@ validation of sizes and seeks against the header and old data; `PatchBlockStream
 the wrong type), the fuzz-found patch, and a sweep that flips and truncates every byte of a valid patch. Valid patches
 apply byte-identically (existing round-trip tests).
 
-The hardened `cand/bsdiff-patch` stays viable: `bsdiff_apply` against the baseline is `Faster` on random-1M (0.93)
-and repetitive-1M (0.92) and `Same` elsewhere (`bench/results/bsdiff-patch-hardened`); its conditional-branch count
-is now 236 vs 230 (the added validation), so it qualifies on speed.
+The hardened `cand/bsdiff-patch` stays viable. `bsdiff_apply` against the baseline after the final change
+(`bench/results/bsdiff-patch-final`): `Faster` on random-1M (9.58 → 8.87 ms, 0.93) and repetitive-1M
+(9.91 → 8.97 ms, 0.91), `Same` elsewhere, nothing `Slower`. Its conditional-branch count is 235 vs 230 (the added
+validation), so it qualifies on speed. The CA2022 warnings on `Patch.cs` are gone.
+
+### Round 2: patch targets on the final tree (30 min each, parallel)
+
+The `bspatch` crash artifact from round 1 replays clean after the fixes. The `bspatch` target then accepts only
+"Corrupt patch".
+
+| Target | Runs | exec/s | Features | Corpus | Findings |
+|---|---|---|---|---|---|
+| bspatch | 3,532,005 | 1961 | 361 | 41 | 0 |
+| bsdiff | 150,618 | 83 | 9572 | 600 | 0 |
+
+The suffix-sort code did not change after round 1, so the round-1 sort results stand for the final tree.
+
+## Final state
+
+- `consolidate-bench`: the consolidated tree (kept candidates, fuzz harness, A/B harness, this worklog).
+  `dotnet build DeltaQ.slnx -c Release`: 0 errors, only the existing CA2265 warnings in `SAISChecker.cs`;
+  `dotnet test --solution DeltaQ.slnx -c Release`: 303 passed, 0 failed; `dotnet pack`: 7 packages.
+- Kept local branches (not pushed): `cand/ldss-bucket-lifetime`, `cand/ldss-perf`, `cand/bsdiff-patch`,
+  `cand/adaptive-sort`, `cand/license-update`, `cand/unsafe-offset-accessor` (branch only), `fuzzing`.
+- Untouched: `master`, the `v2.1` tag, `modern-net`, `bump-deps`.
+- All worktrees are removed; every branch lives in the root repository.
+- `DeltaQ.slnx` was added alongside `DeltaQ.sln` during this work (not by the consolidation). With both in the root,
+  a bare `dotnet restore`/`dotnet build` (as in `.github/workflows/ci.yml`) stops with MSB1011; the commands above
+  name the solution. The fuzz project is listed in both files.
+- To re-run an A/B comparison: `git worktree add --detach ../deltaq-wt/baseline 214df80`, then
+  `bench/scripts/ab.sh <name> <candidate-root> '<filter>'`.
+- To fuzz: `pwsh fuzz/fuzz.ps1 -Target <sais|gosais|ldss|bsdiff|bspatch> -Seconds 1800`.
+
+### Measurement noise
 
 ### Measurement noise
 
