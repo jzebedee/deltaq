@@ -75,12 +75,13 @@ each row isolates one change. Full reports: `bench/results/<name>/report.md`, br
 | Candidate | Source | Parent (baseline) | Status |
 |---|---|---|---|
 | `cand/ldss-bucket-lifetime` | `perf` `246de40` | `consolidate-bench` | **kept** |
-| `cand/ldss-perf` | `perf` `a20fc8c 77fdcba bb6892c d062afa fbce270 06c511c` + SA indexing from `246de40` | `cand/ldss-bucket-lifetime` | pending confirmation |
-| `cand/ldss-breakup` | `perf_breakup_sort_typeBstar[_construct_SA]` refactors | `cand/ldss-perf` | pending (variant without `AggressiveOptimization` queued) |
-| `cand/unsafe-offset-accessor` | `stash@{4}` `Ref<T>` accessor, applied to `TdPAStarAccessor` | `consolidate-bench` | pending confirmation |
-| `cand/bsdiff-patch` | `perf` Patch commits + `stash@{0}` Patch parts | `consolidate-bench` | pending |
-| `cand/bsdiff-diff` | `perf` Diff commits + `stash@{0}` Diff parts | `cand/bsdiff-patch` | pending |
-| `cand/bsdiff-matchlength` | AVX2 match length from `intrinsic_ilog2` `34571ea` | `consolidate-bench` | pending |
+| `cand/ldss-perf` | `perf` `a20fc8c 77fdcba bb6892c d062afa fbce270 06c511c` + SA indexing from `246de40` | `cand/ldss-bucket-lifetime` | **kept** |
+| `cand/ldss-breakup` | `perf_breakup_sort_typeBstar[_construct_SA]` refactors | `cand/ldss-perf` | ineffective (slower) |
+| `cand/ldss-breakup-noao` | `cand/ldss-breakup` without `AggressiveOptimization` (measurement variant) | `cand/ldss-perf` | ineffective (slower) |
+| `cand/unsafe-offset-accessor` | `stash@{4}` `Ref<T>` accessor, applied to `TdPAStarAccessor` | `consolidate-bench` | viable by codegen; **needs your decision** (unsafe) |
+| `cand/bsdiff-patch` | `perf` Patch commits + `stash@{0}` Patch parts | `consolidate-bench` | **kept** |
+| `cand/bsdiff-diff` | `perf` Diff commits + `stash@{0}` Diff parts | `cand/bsdiff-patch` | ineffective |
+| `cand/bsdiff-matchlength` | AVX2 match length from `intrinsic_ilog2` `34571ea` | `consolidate-bench` | superseded (slower than BCL) |
 | `cand/adaptive-sort` | `perf` `1e2ba9e 76da094 81d2e57` | `consolidate-bench` | pending |
 
 ### `cand/ldss-bucket-lifetime` — kept
@@ -89,26 +90,52 @@ Correctness fix (see Findings). On LDSS, Mann-Whitney marks it `Faster` on rando
 random-4K (201.1 → 181.9 µs) and random-32K (770.0 → 676.0 µs); 1M inputs are `Same`, nothing is `Slower`.
 SAIS/GoSAIS, unaffected by the change, are `Same` everywhere (a control). Conditional branches in LDSS: 2383 → 2376.
 
-### `cand/ldss-perf`
+### `cand/ldss-perf` — kept
 
-Against `cand/ldss-bucket-lifetime`: random-1M `Faster` (32.3 → 27.4 ms, 0.85); random-256, random-32K and
-repetitive-1M `Same`; random-4K `Slower` (176.7 → 195.3 µs, 1.11). Conditional branches: 1093 → 977 (−116), mostly
-`tr_introsort` (430 → 387), `ss_mintrosort` (405 → 368) and `divsufsort` (74 → 47). The random-4K result needs a
-3-launch confirmation (see below). The port turns `TrStack.Push`'s `Trace.Assert` into `Debug.Assert`, as in the source.
+Against `cand/ldss-bucket-lifetime`, single launch: random-1M `Faster` (32.3 → 27.4 ms, 0.85); random-256,
+random-32K and repetitive-1M `Same`; random-4K `Slower` (176.7 → 195.3 µs, 1.11). Re-run with `--launchCount 3`
+on the small inputs (`ldss-perf-confirm`): random-256 `Faster` (184.5 → 130.1 µs), random-4K `Faster`
+(213.3 → 171.3 µs), random-32K `Faster` (823.4 → 748.0 µs). Conditional branches 1093 → 977 (−116), mostly
+`tr_introsort` (430 → 387), `ss_mintrosort` (405 → 368) and `divsufsort` (74 → 47). The port turns `TrStack.Push`'s
+`Trace.Assert` into `Debug.Assert`, as in the source.
 
-### `cand/ldss-breakup`
+### `cand/ldss-breakup` and `cand/ldss-breakup-noao` — dropped (ineffective)
 
-Against `cand/ldss-perf`: `Slower` on random-256 (1.18), random-4K (1.16) and random-32K (1.09); 1M inputs `Same`.
-Conditional branches 1009 → 1012. The breakup puts `[MethodImpl(AggressiveOptimization)]` on `sort_typeBstar`, which
-opts it out of tiered compilation and dynamic PGO; a variant without it is queued to check the refactor on its own.
+`cand/ldss-breakup` against `cand/ldss-perf`: `Slower` on random-256 (1.18), random-4K (1.16) and random-32K (1.09);
+1M inputs `Same`; conditional branches 1009 → 1012. It adds `[MethodImpl(AggressiveOptimization)]` to
+`sort_typeBstar`, which opts out of tiered compilation and dynamic PGO, so a variant without the attribute was
+measured: `Slower` on random-1M (1.27), random-256 (1.36), random-32K (1.14) and random-4K (1.08); branches
+1002 → 1030. Breaking `sort_typeBstar`/`construct_SA` into methods costs speed with or without the attribute.
 
-### `cand/unsafe-offset-accessor`
+### `cand/unsafe-offset-accessor` — viable by codegen, needs a decision
 
-Against `consolidate-bench`: speed `Same` on 4 of 5 inputs, random-4K `Slower` (1.15). Conditional branches
-1094 → 1028 (`ss_mintrosort` 405 → 340: bounds checks removed). Uses `MemoryMarshal.GetReference` + `Unsafe.Add`
-on net*, which contradicts the README's "100% safe, managed code".
+Against `consolidate-bench`, single launch: speed `Same` on 4 of 5 inputs, random-4K `Slower` (1.15). With
+`--launchCount 3` on the small inputs: `Same` on all three (0.98, 0.98, 1.01). Conditional branches 579 → 504
+(`ss_mintrosort` 338 → 263: bounds checks removed). It uses `MemoryMarshal.GetReference` + `Unsafe.Add` on net*,
+which contradicts "100% safe, managed code" in the README and in the `DeltaQ` package description.
+
+### `cand/bsdiff-patch` — kept
+
+Against `consolidate-bench` (`bsdiff_apply`): random-1M `Faster` (9.64 → 8.99 ms, 0.93); other inputs `Same`
+(repetitive-1M 0.94, inside the 3% equivalence band at alpha 1e-5). Conditional branches 230 → 202
+(`ApplyInternal` 153 → 125). The vectorized add uses safe `System.Numerics.Vector<byte>`; no unsafe code.
+
+### `cand/bsdiff-diff` — dropped (ineffective)
+
+Against `cand/bsdiff-patch` (`bsdiff_create`): `Same` on all inputs, allocations equal. Conditional branches
+309 → 392: `Create` drops 306 → 241, but the new non-inlined `CreateCore` adds 151. The `scsc` bound fix from `perf`
+`bd2b3cf` is not needed: the current tree already guards that access. Patches are byte-identical to
+`consolidate-bench` output (60 input pairs).
+
+### `cand/bsdiff-matchlength` — dropped (superseded)
+
+Against `consolidate-bench` (`bsdiff_create`): random-1M `Slower` (85.0 → 132.0 ms, 1.56), random-4K `Slower`
+(1.29), rest `Same`. The branch total in `Create` falls 309 → 291 only because `MatchLength` stops inlining and its
+branches move out of the disassembled scope. `MemoryExtensions.CommonPrefixLength` (already used) is vectorized in the
+BCL and supersedes the 2022 AVX2 loop.
 
 ### Measurement noise
 
 random-4K came out `Slower` for three different candidates while other small inputs did not, and each job runs
-in one process (`LaunchCount=1`). Disputed small-input results are re-run with `--launchCount 3`.
+in one process (`LaunchCount=1`). With `--launchCount 3` both disputed candidates came out `Faster`/`Same` there, so
+small-input verdicts rely on the 3-launch runs.
