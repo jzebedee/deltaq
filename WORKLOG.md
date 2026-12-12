@@ -192,6 +192,63 @@ neither regression reproduces. BenchmarkDotNet 0.16.0-preview.2 lost its results
 this run, so the table was recovered from the console log and no disassembly table exists for it; `ab.sh` now
 falls back the same way.
 
+## Fuzzing
+
+### Harness (`fuzz/`, branch `fuzzing`)
+
+The old workload (`src/DeltaQ.CommandLine/Fuzzing`, a `dq fuzz` command compiled only with `-p:DefineConstants=FUZZ`,
+AFL via `afl-fuzz` on net6.0) no longer compiled: it used the removed `Microsoft.Toolkit.HighPerformance` namespace.
+It is replaced by a standalone project:
+
+- `fuzz/DeltaQ.Fuzzing` (net11.0, SharpFuzz 2.3.0) with libFuzzer as the engine (`libfuzzer-dotnet-windows.exe`
+  v2025.05.02.0904); `fuzz/fuzz.ps1` publishes, instruments `DeltaQ.*.dll` with the `sharpfuzz` local tool
+  (`.config/dotnet-tools.json`, SharpFuzz.CommandLine 2.3.0) and runs one target. The project is in `DeltaQ.sln`, so CI
+  keeps it compiling.
+- Targets:
+  - `sais`, `gosais`, `ldss`: sort through both `ISuffixSort` overloads, then check with libdivsufsort's `sufcheck`
+    (`LDSSChecker`, the crosscheck verifier shared with the LibDivSufSort tests), the pairwise suffix-order verifier
+    from the old harness, and exact agreement with an independent implementation (a suffix array is unique).
+  - `bsdiff`: old/new split from the input, patch created with LibDivSufSort and with SAIS (must be byte-identical),
+    applied through both `Patch.Apply` overloads (must reproduce the new data).
+  - `bspatch` (new): arbitrary bytes applied as a patch; the only acceptable failure is
+    `InvalidOperationException("Corrupt patch")`; hangs (`-timeout=10`) and runaway memory (`-rss_limit_mb=4096`)
+    are findings.
+- Seeds: `fuzz/seeds/suffixsort` (178 files: `test/assets` plus the AFL findings from `stash@{14}`, deduplicated,
+  ≤ 64 KiB), `fuzz/seeds/bsdiff` (41 old/new pairs), `fuzz/seeds/bspatch` (41 valid BSDIFF40 patches built with
+  Python's `bz2`). The seeds are marked binary in `.gitattributes`.
+
+### Round 1: suffix sorts and round trip on the consolidated tree (30 min each, parallel)
+
+| Target | Runs | exec/s | Features | Corpus | Findings |
+|---|---|---|---|---|---|
+| sais | 394,870 | 219 | 8926 | 699 | 0 |
+| gosais | 421,032 | 233 | 8759 | 680 | 0 |
+| ldss | 413,433 | 229 | 7555 | 484 | 0 |
+| bsdiff | 125,685 | 69 | 9276 | 760 | 0 |
+
+### Bugs found in `Patch.Apply` (fixed on `cand/bsdiff-patch`, merged)
+
+1. **Hangs on truncated blocks** (present in the baseline too): when the diff or extra block ends before the control
+   data says, `Read` returns 0 and the add/copy loops never terminate. Partial control reads were ignored (CA2022).
+2. **Allocation sized by the patch** (introduced by the ported `perf` `1af7099`): each add/copy chunk rented
+   `min(run length, int.MaxValue)` bytes, so a 300-byte patch declaring a 1 GiB run rented 2 GiB.
+3. **Wrong exception types**: truncated headers, block lengths past the end of the buffer and seeks before the
+   old data surfaced as `ArgumentOutOfRangeException`/`IOException` instead of "Corrupt patch".
+4. **SharpZipLib decoder crashes** (found by the `bspatch` target in seconds; SharpZipLib 1.4.2, the latest):
+   `IndexOutOfRangeException` in `BZip2InputStream.GetAndMoveToFrontDecode` and, via the corruption sweep test,
+   `NullReferenceException` in `SetupBlock`.
+
+Fixes: fixed 64 KiB chunk buffers rented once; full reads of the header, control triples and old data; overflow-safe
+validation of sizes and seeks against the header and old data; `PatchBlockStream` turns decoder failures into
+"Corrupt patch" while letting the caller's stream I/O errors through. Regression tests in
+`test/DeltaQ.BsDiff.Tests/BsPatchTests.cs`: eight malformed-patch cases (7 failed before the fix: 4 hung, 3 threw
+the wrong type), the fuzz-found patch, and a sweep that flips and truncates every byte of a valid patch. Valid patches
+apply byte-identically (existing round-trip tests).
+
+The hardened `cand/bsdiff-patch` stays viable: `bsdiff_apply` against the baseline is `Faster` on random-1M (0.93)
+and repetitive-1M (0.92) and `Same` elsewhere (`bench/results/bsdiff-patch-hardened`); its conditional-branch count
+is now 236 vs 230 (the added validation), so it qualifies on speed.
+
 ### Measurement noise
 
 random-4K came out `Slower` for three different candidates while other small inputs did not, and each job runs
