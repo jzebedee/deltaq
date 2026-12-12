@@ -37,8 +37,15 @@ internal static class DivSufSort
                 return;
         }
 
-        var result = sort_typeBstar(T, SA);
-        construct_SA(T, SA, result.A, result.B, result.m);
+        // A and B are read by construct_SA, so their pooled storage must outlive sort_typeBstar. These MUST be zeroed first.
+        using var owner_A = SpanOwner<int>.Allocate(BUCKET_A_SIZE, AllocationMode.Clear);
+        using var owner_B = SpanOwner<int>.Allocate(BUCKET_B_SIZE, AllocationMode.Clear);
+
+        Span<int> A = owner_A.Span;
+        Span<int> B = owner_B.Span;
+
+        var m = sort_typeBstar(T, SA, A, B);
+        construct_SA(T, SA, A, B, m);
     }
 
     private static void construct_SA(Text T, Span<int> SA, Span<int> A, Span<int> B, int m)
@@ -152,13 +159,6 @@ internal static class DivSufSort
         }
     }
 
-    public ref struct SortTypeBstarResult
-    {
-        public Span<int> A;
-        public Span<int> B;
-        public int m;
-    }
-
     [method: MethodImpl(MethodImplOptions.AggressiveInlining)]
     private readonly ref struct BStarBucket(Span<int> B)
     {
@@ -183,16 +183,12 @@ internal static class DivSufSort
         }
     }
 
-    public static SortTypeBstarResult sort_typeBstar(Text T, Span<int> SA)
+    public static int sort_typeBstar(Text T, Span<int> SA, Span<int> A, Span<int> B)
     {
         var n = T.Length;
 
-        //These MUST be zeroed first
-        using var owner_A = SpanOwner<int>.Allocate(BUCKET_A_SIZE, AllocationMode.Clear);
-        using var owner_B = SpanOwner<int>.Allocate(BUCKET_B_SIZE, AllocationMode.Clear);
-
-        Span<int> A = owner_A.Span;
-        Span<int> B = owner_B.Span;
+        Debug.Assert(A.Length == BUCKET_A_SIZE);
+        Debug.Assert(B.Length == BUCKET_B_SIZE);
 
         BBucket Bb = new(B);
         BStarBucket Bstar = new(B);
@@ -507,6 +503,6 @@ internal static class DivSufSort
             } // End: Calculate the index of start/end point of each bucket
         }
 
-        return new SortTypeBstarResult { A = A, B = B, m = m };
+        return m;
     }
 }
