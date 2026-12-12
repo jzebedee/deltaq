@@ -14,6 +14,7 @@ permissions:
 
 jobs:
   pack:
+    if: github.event_name == 'release' && !github.event.release.prerelease
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -32,8 +33,18 @@ jobs:
         name: release-symbols
         path: pkg/*.snupkg
         if-no-files-found: error
+
+  dry-run:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-dotnet@v6
+      with:
+        global-json-file: global.json
+    - name: Pack
+      run: dotnet pack DeltaQ.slnx -c Release --output pkg
     - name: Dry-run both feeds (no credentials or network push)
-      if: github.event_name == 'workflow_dispatch'
       run: |
         for feed in github nuget; do
           destination="$RUNNER_TEMP/deltaq-$feed"
@@ -44,8 +55,19 @@ jobs:
           done
         done
 
+  verify-nuget-login:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_nuget_login
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    environment: package-release
+    steps:
+    - name: Verify NuGet.org trusted publishing
+      uses: NuGet/login@v1
+      with:
+        user: ${{ vars.NUGET_USER }}
+
   publish:
-    if: (github.event_name == 'release' && !github.event.release.prerelease) || (github.event_name == 'workflow_dispatch' && inputs.verify_nuget_login)
     needs: pack
     runs-on: ubuntu-latest
     permissions:
@@ -72,12 +94,10 @@ jobs:
       with:
         user: ${{ vars.NUGET_USER }}
     - name: Publish to GitHub Packages
-      if: github.event_name == 'release'
       env:
         NUGET_API_KEY: ${{ secrets.GITHUB_TOKEN }}
       run: dotnet nuget push pkg/*.nupkg --source https://nuget.pkg.github.com/jzebedee/index.json --skip-duplicate --no-symbols
     - name: Publish to NuGet.org
-      if: github.event_name == 'release'
       env:
         NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
       run: dotnet nuget push pkg/*.nupkg --source https://api.nuget.org/v3/index.json --skip-duplicate
