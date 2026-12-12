@@ -1,0 +1,11 @@
+<Project>
+
+  <!--
+    CommunityToolkit.HighPerformance already provides Stream.Read(Span<byte>)/Write(ReadOnlySpan<byte>) extensions
+    on legacy targets; drop Polyfill's identical ones to avoid ambiguous calls.
+  -->
+  <ItemGroup Condition="'$(TargetFrameworkIdentifier)' != '.NETCoreApp'">
+    <Compile Remove="$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))polyfill/**/Polyfill_Stream_Read.cs;$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))polyfill/**/Polyfill_Stream_Write.cs" />
+  </ItemGroup>
+
+</Project>

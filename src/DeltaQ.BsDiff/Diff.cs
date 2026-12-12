@@ -27,19 +27,8 @@ public static class Diff
     public static void Create(ReadOnlySpan<byte> oldData, ReadOnlySpan<byte> newData, Stream output, ISuffixSort suffixSort)
     {
         // check arguments
-#if NET6_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(suffixSort);
-#else
-        if (output is null)
-        {
-            throw new ArgumentNullException(nameof(output));
-        }
-        if (suffixSort is null)
-        {
-            throw new ArgumentNullException(nameof(suffixSort));
-        }
-#endif
 
         if (!output.CanSeek)
         {
@@ -247,22 +236,7 @@ public static class Diff
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int MatchLength(ReadOnlySpan<byte> oldData, ReadOnlySpan<byte> newData)
-#if NET7_0_OR_GREATER
         => oldData.CommonPrefixLength(newData);
-#else
-    {
-        int i;
-        for (i = 0; i < oldData.Length && i < newData.Length; i++)
-        {
-            if (oldData[i] != newData[i])
-            {
-                break;
-            }
-        }
-
-        return i;
-    }
-#endif
 
     private static int Search(ReadOnlySpan<int> I, ReadOnlySpan<byte> oldData, ReadOnlySpan<byte> newData, int start, int end, out int pos)
     {

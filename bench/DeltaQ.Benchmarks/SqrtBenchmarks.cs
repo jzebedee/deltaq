@@ -28,7 +28,6 @@ public class SqrtBenchmarks
         GC.KeepAlive(y);
     }
 
-#if NETCOREAPP3_0_OR_GREATER
     [ArgumentsSource(nameof(Numbers))]
     [Benchmark]
     public void SqrtsMathF(int i)
@@ -46,7 +45,6 @@ public class SqrtBenchmarks
         }
         return (int)MathF.Sqrt(x);
     }
-#endif
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static int ss_isqrt_math(int x)
