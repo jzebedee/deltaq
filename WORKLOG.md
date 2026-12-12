@@ -32,20 +32,22 @@ Verdicts: **kept** (branch retained), **superseded**, **ineffective**, **pending
 | `toolkit` | Utility wrapper project (2021-03) | superseded | replaced by `DeltaQ.Utility.Memory` + CommunityToolkit.HighPerformance |
 | `bznew` | bundled BZip2 + CRC rework (2021-02) | superseded | BZip2 comes from the SharpZipLib package |
 | `vcdiff` | VCDIFF stubs on the 2017 `deltaq/` layout | ineffective | stubs only, no implementation; layout predates the rewrite |
-| `intrinsic_ilog2` / `simd-experiments` | same tip `34571ea`: `BsDiffSearchBenchmarks` (match-length variants) | pending | see `cand/bsdiff-matchlength` |
-| `perf` | 45-commit perf series (LDSS, Patch vectorization, Diff, AdaptiveSuffixSort) | pending | split into candidates below |
-| `perf_breakup_sort_typeBstar` | perf base + `sort_typeBstar` broken into methods | pending | `cand/ldss-breakup` |
-| `perf_breakup_sort_typeBstar_construct_SA` | above + `construct_SA` breakup | pending | `cand/ldss-breakup` |
+| `intrinsic_ilog2` / `simd-experiments` | same tip `34571ea`: `BsDiffSearchBenchmarks` (match-length variants) | superseded | best variant ported as `cand/bsdiff-matchlength`: 1.56× slower than the BCL's `CommonPrefixLength` |
+| `perf` | 45-commit perf series (LDSS, Patch vectorization, Diff, AdaptiveSuffixSort) | ported, then deleted | kept parts live on in `cand/ldss-bucket-lifetime`, `cand/ldss-perf`, `cand/bsdiff-patch`, `cand/adaptive-sort`; Diff part ineffective (`cand/bsdiff-diff`); its micro-benchmarks and AFL-era BsDiff fuzzing are replaced by `bench/` A/B and `fuzz/` |
+| `perf_breakup_sort_typeBstar` | perf base + `sort_typeBstar` broken into methods | ineffective | `cand/ldss-breakup`: slower, more branches |
+| `perf_breakup_sort_typeBstar_construct_SA` | above + `construct_SA` breakup | ineffective | `cand/ldss-breakup`: slower, more branches |
+
+All listed branches above are deleted. `master`, `modern-net` and `bump-deps` are untouched.
 
 ### Stashes
 
 | Stash | Content | Verdict | Evidence |
 |---|---|---|---|
-| `@{0}` dev WIP | BsDiff throw helpers, ROS `ReadPackedLong`, LICENSE year/URL | pending | split into `cand/bsdiff-patch`, `cand/bsdiff-diff`, `cand/license` |
+| `@{0}` dev WIP | BsDiff throw helpers, ROS `ReadPackedLong`, LICENSE year/URL | ported | Patch parts kept in `cand/bsdiff-patch`; Diff parts in `cand/bsdiff-diff` (ineffective); LICENSE in `cand/license-update` |
 | `@{1}` zstd | `DeltaQ.Zstd` `PatchFromCompressor`: zstd CLI C code pasted into C#, half-translated | ineffective | does not compile (C syntax, undefined `prefs`/`ress`); no measurable change |
 | `@{2}` perf | `.vscode`, launch settings, an AOT exe and sample inputs | ineffective | no library code |
 | `@{3}` master | early `CreateCore` extraction in `Diff.cs` + 25 MB of `.tar` bench inputs | superseded | `perf` `2843dee` is the finished form, evaluated in `cand/bsdiff-diff` |
-| `@{4}` zero_alloc_sais | untracked early `GoSAIS.cs`; `Ref<T>` unsafe `ReadOnlySpanOffsetAccessor`; commented-out Rust in `Diff.cs`; bench files | pending | GoSAIS copy superseded (committed `GoSAIS.cs` evolved past it); accessor → `cand/unsafe-offset-accessor` |
+| `@{4}` zero_alloc_sais | untracked early `GoSAIS.cs`; `Ref<T>` unsafe `ReadOnlySpanOffsetAccessor`; commented-out Rust in `Diff.cs`; bench files | ported | GoSAIS copy superseded (committed `GoSAIS.cs` evolved past it); accessor kept as `cand/unsafe-offset-accessor` (branch only) |
 | `@{5}` intrinsic_ilog2 | `ILOG_LOOKUP` define toggles; commented-out Rust in `Diff.cs`; bench files | superseded | define split present in current `Utils.cs`/`SsSort.cs`; Rust block is a comment |
 | `@{6}` simd-experiments | commented-out Rust in `Diff.cs`; bench files | ineffective | comment only; bench covered by `cand/bsdiff-matchlength` |
 | `@{7}` master 2021-02 | bench reports, publish profiles | ineffective | no library code |
@@ -54,11 +56,13 @@ Verdicts: **kept** (branch retained), **superseded**, **ineffective**, **pending
 | `@{10}` dq2 | bundled BZip2 rewrite | superseded | SharpZipLib package |
 | `@{11}` dq2 | Utility.Memory `Index`/`Range`/nullable polyfills, test reformatting | superseded | Polyfill package; Diff/Patch/SAIS/SpanExtensions lines already present (69/102, 58/69, 116/140, 29/29) |
 | `@{12}`, `@{13}` deltanew_netstandard2.0 | early "caller owns A/B" + `CalculateIndex` breakup in `DivSufSort`; SAIS tweaks; `findings.7z` | superseded | finished forms are `perf` `246de40` and the breakup branches |
-| `@{14}` bench_perf | 193 AFL findings files | pending | reused as fuzz seed corpus, then dropped |
+| `@{14}` bench_perf | 193 AFL findings files | ported | deduplicated with `test/assets` into `fuzz/seeds/suffixsort` (178 files ≤ 64 KiB) |
 | `@{15}` bench_perf | LDSS inlining/accessor work (2021-12) | superseded | 78/94 added lines already in current tree; rest replaced by later `TdPAStarAccessor` |
 | `@{16}`–`@{18}` deltanew_libdivsufsort | first LibDivSufSort `Utils.cs` port, packaged nupkgs | superseded | full LDSS implementation in current tree |
 | `@{19}`–`@{21}` deltanew | 2021-02 SAIS/BsDiff/PackedLong on the old layout | superseded | SAIS and BsDiff rewritten since |
 | `@{22}` span-core, `@{23}` master | 2017–2018 `deltaq/` layout BsDiff/SAIS | superseded | pre-rewrite lineage |
+
+All 24 stashes are dropped (`git stash clear`).
 
 ## Findings
 
@@ -78,11 +82,12 @@ each row isolates one change. Full reports: `bench/results/<name>/report.md`, br
 | `cand/ldss-perf` | `perf` `a20fc8c 77fdcba bb6892c d062afa fbce270 06c511c` + SA indexing from `246de40` | `cand/ldss-bucket-lifetime` | **kept** |
 | `cand/ldss-breakup` | `perf_breakup_sort_typeBstar[_construct_SA]` refactors | `cand/ldss-perf` | ineffective (slower) |
 | `cand/ldss-breakup-noao` | `cand/ldss-breakup` without `AggressiveOptimization` (measurement variant) | `cand/ldss-perf` | ineffective (slower) |
-| `cand/unsafe-offset-accessor` | `stash@{4}` `Ref<T>` accessor, applied to `TdPAStarAccessor` | `consolidate-bench` | viable by codegen; **needs your decision** (unsafe) |
+| `cand/unsafe-offset-accessor` | `stash@{4}` `Ref<T>` accessor, applied to `TdPAStarAccessor` | `consolidate-bench` | **kept as branch only** (viable by codegen; unsafe, not integrated) |
 | `cand/bsdiff-patch` | `perf` Patch commits + `stash@{0}` Patch parts | `consolidate-bench` | **kept** |
 | `cand/bsdiff-diff` | `perf` Diff commits + `stash@{0}` Diff parts | `cand/bsdiff-patch` | ineffective |
 | `cand/bsdiff-matchlength` | AVX2 match length from `intrinsic_ilog2` `34571ea` | `consolidate-bench` | superseded (slower than BCL) |
-| `cand/adaptive-sort` | `perf` `1e2ba9e 76da094 81d2e57` | `consolidate-bench` | pending |
+| `cand/adaptive-sort` | `perf` `1e2ba9e 76da094 81d2e57`, cutoffs retuned | `consolidate-bench` | **kept** |
+| `cand/license-update` | `stash@{0}` LICENSE.md (copyright years, RPL-1.5 URL) | `consolidate-bench` | **kept** (documentation, not a perf change) |
 
 ### `cand/ldss-bucket-lifetime` — kept
 
@@ -107,12 +112,13 @@ on the small inputs (`ldss-perf-confirm`): random-256 `Faster` (184.5 → 130.1 
 measured: `Slower` on random-1M (1.27), random-256 (1.36), random-32K (1.14) and random-4K (1.08); branches
 1002 → 1030. Breaking `sort_typeBstar`/`construct_SA` into methods costs speed with or without the attribute.
 
-### `cand/unsafe-offset-accessor` — viable by codegen, needs a decision
+### `cand/unsafe-offset-accessor` — kept as a branch, not integrated
 
 Against `consolidate-bench`, single launch: speed `Same` on 4 of 5 inputs, random-4K `Slower` (1.15). With
 `--launchCount 3` on the small inputs: `Same` on all three (0.98, 0.98, 1.01). Conditional branches 579 → 504
 (`ss_mintrosort` 338 → 263: bounds checks removed). It uses `MemoryMarshal.GetReference` + `Unsafe.Add` on net*,
-which contradicts "100% safe, managed code" in the README and in the `DeltaQ` package description.
+which contradicts "100% safe, managed code" in the README and in the `DeltaQ` package description. Decision (user):
+keep the branch, leave it out of the consolidated tree and the fuzzing.
 
 ### `cand/bsdiff-patch` — kept
 
@@ -133,6 +139,41 @@ Against `consolidate-bench` (`bsdiff_create`): random-1M `Slower` (85.0 → 132.
 (1.29), rest `Same`. The branch total in `Create` falls 309 → 291 only because `MatchLength` stops inlining and its
 branches move out of the disassembled scope. `MemoryExtensions.CommonPrefixLength` (already used) is vectorized in the
 BCL and supersedes the 2022 AVX2 loop.
+
+### `cand/adaptive-sort` — kept
+
+The `perf` version picked SAIS ≤ 256 B, GoSAIS ≤ 32 KiB, LibDivSufSort above. A size sweep
+(`suffixsort-size-sweep` plus the `ldss-bucket-lifetime` run; candidate-job means, net11.0) shows those cutoffs
+are wrong on both counts:
+
+| Input | SAIS | GoSAIS | LibDivSufSort |
+|---|---|---|---|
+| random-256 | 4.33 µs | 3.85 µs | 100.95 µs |
+| random-1K | 14.61 µs | 13.83 µs | 164.91 µs |
+| random-2K | 30.02 µs | 25.11 µs | 328.14 µs |
+| random-4K | 103.81 µs | 80.35 µs | 181.89 µs |
+| random-8K | 217.07 µs | 187.34 µs | 265.07 µs |
+| random-16K | 447.43 µs | 398.91 µs | 432.82 µs |
+| random-32K | 1,338.84 µs | 1,259.39 µs | 676.04 µs |
+| random-64K | 3,298.47 µs | 2,807.91 µs | 1,578.81 µs |
+| random-1M | 49,138.13 µs | 47,085.38 µs | 26,305.08 µs |
+
+GoSAIS beats SAIS at every size, and beats LibDivSufSort up to 8 KiB (crossover 8–16 KiB). The candidate makes
+`AdaptiveSuffixSort` an `ISuffixSort` (GoSAIS ≤ 8 KiB, else LibDivSufSort) that the CLI uses by default; the CLI also
+gains `--suffix-sort adaptive|gosais` and `--quiet`. A/B of the CLI default sort (`cli_default_sort`: LibDivSufSort
+on the baseline, `AdaptiveSuffixSort` on the candidate), `--launchCount 3`: random-256 `Faster` (153.1 → 4.5 µs),
+random-4K `Faster` (203.0 → 81.5 µs), random-8K `Faster` (293.0 → 199.7 µs); random-16K, random-32K, random-1M `Same`.
+
+### `cand/license-update` — kept
+
+Copyright years 2014-2021 → 2014-2023 and the RPL-1.5 link moved to opensource.org's current URL, from the 2023
+dev WIP. Not a performance change; kept because it is a correct documentation update.
+
+## Consolidated tree
+
+`consolidate-bench` merges `cand/ldss-perf` (which contains `cand/ldss-bucket-lifetime`), `cand/bsdiff-patch`,
+`cand/adaptive-sort` and `cand/license-update` without conflicts. `dotnet build -c Release`: 0 errors;
+`dotnet test -c Release`: 273 passed, 0 failed. The kept branches stay as separate local branches; none is pushed.
 
 ### Measurement noise
 
