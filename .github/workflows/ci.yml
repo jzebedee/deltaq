@@ -1,5 +1,19 @@
 name: CI build-test-pack
-on: [push]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  VersionSuffix: ci-${{ github.run_id }}.${{ github.run_attempt }}
+
 jobs:
   build:
     # In order to run netframework test targets
@@ -12,13 +26,13 @@ jobs:
           10.0.x
           11.0.x
     - name: Install dependencies
-      run: dotnet restore
+      run: dotnet restore DeltaQ.slnx
       shell: bash
     - name: Build
-      run: dotnet build --no-restore --configuration Release
+      run: dotnet build DeltaQ.slnx --no-restore --configuration Release
       shell: bash
     - name: Test
-      run: dotnet test --no-restore --no-build --configuration Release --report-xunit-trx --results-directory "TestResults"
+      run: dotnet test --solution DeltaQ.slnx --no-restore --no-build --configuration Release --report-xunit-trx --results-directory "TestResults"
       shell: bash
     - name: Upload test results
       uses: actions/upload-artifact@v7
@@ -28,10 +42,13 @@ jobs:
       # Use always() to always run this step to publish test results when there are test failures
       if: ${{ always() }}
     - name: Pack
-      run: dotnet pack --no-restore --no-build --configuration Release --version-suffix CI-$GITHUB_RUN_ID --output pkg
+      run: dotnet pack DeltaQ.slnx --no-restore --no-build --configuration Release --output pkg
       shell: bash
     - name: Upload package
       uses: actions/upload-artifact@v7
       with:
           name: DeltaQ-pkg
-          path: pkg/*.*
+          path: |
+            pkg/*.nupkg
+            pkg/*.snupkg
+          if-no-files-found: error
