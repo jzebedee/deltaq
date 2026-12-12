@@ -1,6 +1,7 @@
 ﻿using CommunityToolkit.HighPerformance;
 using CommunityToolkit.HighPerformance.Buffers;
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 
 namespace DeltaQ.BsDiff;
@@ -58,12 +59,12 @@ public static class Patch
             // check patch stream capabilities
             if (!headerStream.CanRead)
             {
-                throw new ArgumentException("Patch stream must be readable", nameof(openPatchStream));
+                ThrowOnBadPatchStream("Patch stream must be readable");
             }
 
             if (!headerStream.CanSeek)
             {
-                throw new ArgumentException("Patch stream must be seekable", nameof(openPatchStream));
+                ThrowOnBadPatchStream("Patch stream must be seekable");
             }
 
             Span<byte> header = stackalloc byte[HeaderSize];
@@ -73,7 +74,7 @@ public static class Patch
             var signature = header.ReadPackedLong();
             if (signature != Signature)
             {
-                throw new InvalidOperationException("Corrupt patch");
+                ThrowOnCorruptPatch();
             }
 
             // read lengths from header
@@ -83,7 +84,7 @@ public static class Patch
 
             if (controlLength < 0 || diffLength < 0 || newSize < 0)
             {
-                throw new InvalidOperationException("Corrupt patch");
+                ThrowOnCorruptPatch();
             }
         }
 
@@ -99,36 +100,39 @@ public static class Patch
         extra = Diff.GetEncodingStream(compressedExtraStream, false);
 
         return newSize;
+
+        [DoesNotReturn]
+        static void ThrowOnBadPatchStream(string message) => throw new ArgumentException(message, nameof(openPatchStream));
     }
 
-    private static void ApplyInternal(long newSize, Stream input, Stream ctrl, Stream diff, Stream extra, Stream output, int bufferSize = 0x1000)
+    [DoesNotReturn]
+    private static void ThrowOnCorruptPatch() => throw new InvalidOperationException("Corrupt patch");
+
+    private static void ApplyInternal(long newSize, Stream input, Stream ctrl, Stream diff, Stream extra, Stream output)
     {
         if (!input.CanRead)
         {
-            throw new ArgumentException("Input stream must be readable", nameof(input));
+            ThrowOnBadInputStream("Input stream must be readable");
         }
 
         if (!input.CanSeek)
         {
-            throw new ArgumentException("Input stream must be seekable", nameof(input));
+            ThrowOnBadInputStream("Input stream must be seekable");
         }
 
         if (!output.CanWrite)
         {
-            throw new ArgumentException("Output stream must be writable", nameof(output));
+            ThrowOnBadOutputStream("Output stream must be writable");
         }
 
         using (ctrl)
         using (diff)
         using (extra)
         {
-            using var diffBufferOwner = SpanOwner<byte>.Allocate(bufferSize);
-            using var inputBufferOwner = SpanOwner<byte>.Allocate(bufferSize);
-
             Span<byte> ctrlBuffer = stackalloc byte[sizeof(long) * 3];
-
-            var diffBuffer = diffBufferOwner.Span;
-            var inputBuffer = inputBufferOwner.Span;
+            ReadOnlySpan<byte> addBuffer = ctrlBuffer[..sizeof(long)];
+            ReadOnlySpan<byte> copyBuffer = ctrlBuffer[sizeof(long)..(sizeof(long) * 2)];
+            ReadOnlySpan<byte> seekBuffer = ctrlBuffer[(sizeof(long) * 2)..];
             while (output.Position < newSize)
             {
                 //read control data:
@@ -136,35 +140,37 @@ public static class Patch
                 ctrl.Read(ctrlBuffer);
 
                 // add x bytes from oldfile to x bytes from the diff block;
-                var addSize = ctrlBuffer.ReadPackedLong();
+                var addSize = addBuffer.ReadPackedLong();
                 // copy y bytes from the extra block;
-                var copySize = ctrlBuffer[sizeof(long)..].ReadPackedLong();
+                var copySize = copyBuffer.ReadPackedLong();
                 // seek forwards in oldfile by z bytes;
-                var seekAmount = ctrlBuffer[(sizeof(long) * 2)..].ReadPackedLong();
+                var seekAmount = seekBuffer.ReadPackedLong();
 
                 // sanity-check
                 if (output.Position + addSize > newSize)
                 {
-                    throw new InvalidOperationException("Corrupt patch");
+                    ThrowOnCorruptPatch();
                 }
 
                 // read diff string in chunks
 
                 while (addSize > 0)
                 {
-                    var diffBytesRead = diff.Read(diffBuffer.SliceUpTo((int)addSize));
-                    var inputBytesRead = input.Read(inputBuffer.SliceUpTo((int)addSize));
+                    int length = (int)Math.Min(addSize, int.MaxValue);
+                    using var diffBufferOwner = SpanOwner<byte>.Allocate(length);
+                    using var inputBufferOwner = SpanOwner<byte>.Allocate(length);
+                    var diffBuffer = diffBufferOwner.Span;
+                    var inputBuffer = inputBufferOwner.Span;
+                    var diffBytesRead = diff.Read(diffBuffer);
+                    var inputBytesRead = input.Read(inputBuffer);
 
                     if (inputBytesRead != diffBytesRead)
                     {
-                        throw new InvalidOperationException("Corrupt patch");
+                        ThrowOnCorruptPatch();
                     }
 
                     // add old data to diff string
-                    for (var i = 0; i < diffBytesRead; i++)
-                    {
-                        diffBuffer[i] += inputBuffer[i];
-                    }
+                    VectorHelpers.AddSpans(diffBuffer[..diffBytesRead], inputBuffer[..inputBytesRead]);
 
                     output.Write(diffBuffer[..diffBytesRead]);
                     addSize -= diffBytesRead;
@@ -173,14 +179,17 @@ public static class Patch
                 // sanity-check
                 if (output.Position + copySize > newSize)
                 {
-                    throw new InvalidOperationException("Corrupt patch");
+                    ThrowOnCorruptPatch();
                 }
 
                 // read extra string in chunks
                 while (copySize > 0)
                 {
-                    var bytesRead = extra.Read(diffBuffer.SliceUpTo((int)copySize));
-                    output.Write(diffBuffer[..bytesRead]);
+                    int length = (int)Math.Min(copySize, int.MaxValue);
+                    using var extraBufferOwner = SpanOwner<byte>.Allocate(length);
+                    var extraBuffer = extraBufferOwner.Span;
+                    var bytesRead = extra.Read(extraBuffer);
+                    output.Write(extraBuffer[..bytesRead]);
                     copySize -= bytesRead;
                 }
 
@@ -190,5 +199,12 @@ public static class Patch
         }
 
         output.Flush();
+        return;
+
+        [DoesNotReturn]
+        static void ThrowOnBadInputStream(string message) => throw new ArgumentException(message, nameof(input));
+
+        [DoesNotReturn]
+        static void ThrowOnBadOutputStream(string message) => throw new ArgumentException(message, nameof(output));
     }
 }

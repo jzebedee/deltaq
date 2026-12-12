@@ -29,7 +29,9 @@ internal static class SpanExtensions
         }
     }
 
-    public static long ReadPackedLong(this Span<byte> span)
+    public static long ReadPackedLong(this Span<byte> span) => ReadPackedLong((ReadOnlySpan<byte>)span);
+
+    public static long ReadPackedLong(this ReadOnlySpan<byte> span)
     {
         long y = span[7] & 0x7F;
         y <<= 8; y += span[6];
@@ -42,6 +44,4 @@ internal static class SpanExtensions
 
         return (span[7] & 0x80) != 0 ? -y : y;
     }
-
-    public static Span<T> SliceUpTo<T>(this Span<T> span, int max) => span[..Math.Min(span.Length, max)];
 }
