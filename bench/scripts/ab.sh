@@ -12,9 +12,10 @@ export MSBUILDDISABLENODEREUSE=1
 out=$repo/bench/results/$name
 dotnet build "$repo/bench/DeltaQ.Benchmarks" -c Release -f net11.0 -v q -nologo >/dev/null
 cd "$repo/bench/DeltaQ.Benchmarks/bin/Release/net11.0"
-./DeltaQ.Benchmarks.exe ab "$base" "$cand" --disasm-depth "$depth" --filter "$filter" --artifacts "$art" ${DELTAQ_AB_ARGS:-} | tail -n 60
 mkdir -p "$out"
-cp "$art/results/BenchmarkRun-joined-report-github.md" "$out/report.md"
-python "$repo/bench/scripts/asm_branches.py" "$art/results/BenchmarkRun-joined-asm.md" --filter "$asmfilter" > "$out/branches.md"
+./DeltaQ.Benchmarks.exe ab "$base" "$cand" --disasm-depth "$depth" --filter "$filter" --artifacts "$art" ${DELTAQ_AB_ARGS:-} > "$art/console.log" 2>&1 || { tail -n 60 "$art/console.log"; exit 1; }
+tail -n 60 "$art/console.log"
+cp "$art"/results/*-report-github.md "$out/report.md"
+python "$repo/bench/scripts/asm_branches.py" "$art"/results/*-asm.md --filter "$asmfilter" > "$out/branches.md"
 cat "$out/branches.md"
 rm -rf "$art"
