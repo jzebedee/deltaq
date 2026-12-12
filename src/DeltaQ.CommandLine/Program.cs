@@ -4,9 +4,6 @@ using DeltaQ.CommandLine;
 
 var root = new RootCommand("DeltaQ binary diff and patch tool")
 {
-#if FUZZ
-    Commands.FuzzCommand(),
-#endif
     Commands.BsDiffCommand(),
     Commands.BsPatchCommand(),
 };

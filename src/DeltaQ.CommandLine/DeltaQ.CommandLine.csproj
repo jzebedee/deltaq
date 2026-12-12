@@ -13,8 +13,6 @@
     <!--<DebugType>embedded</DebugType>-->
     <ToolCommandName>dq</ToolCommandName>
     <PackAsTool>true</PackAsTool>
-
-    <!--<DefineConstants>FUZZ</DefineConstants>-->
   </PropertyGroup>
 
   <ItemGroup>
@@ -26,30 +24,4 @@
     <ProjectReference Include="..\DeltaQ\DeltaQ.csproj" />
   </ItemGroup>
 
-  <!-- Fuzzing -->
-  <Choose>
-    <!-- This bit of gore to match a specific define constant comes from:
-    https://docs.microsoft.com/en-us/visualstudio/msbuild/msbuild-conditional-constructs?view=vs-2022
-    -->
-    <When Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($(DefineConstants), '^(.*;)*FUZZ(;.*)*$'))">
-      <ItemGroup>
-        <PackageReference Include="SharpFuzz" Version="2.3.0" />
-      </ItemGroup>
-      
-      <!-- Instrumented fuzz binary, change as needed -->
-      <!--
-      <ItemGroup>
-        <Reference Include="DeltaQ.SuffixSorting.SAIS">
-          <HintPath>..\..\pkg\DeltaQ.SuffixSorting.SAIS.2.1.1\lib\netstandard2.1\DeltaQ.SuffixSorting.SAIS.dll</HintPath>
-        </Reference>
-      </ItemGroup>
-      -->
-    </When>
-    <Otherwise>
-      <ItemGroup>
-        <Compile Remove="Fuzzing\*.cs" />
-        <None Include="Fuzzing\*.cs" />
-      </ItemGroup>
-    </Otherwise>
-  </Choose>
 </Project>
