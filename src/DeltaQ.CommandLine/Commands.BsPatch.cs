@@ -14,12 +14,14 @@ internal static partial class Commands
         var oldFileArg = new Argument<string>("oldfile") { Description = "Original file (input)" };
         var deltaFileArg = new Argument<string>("deltafile") { Description = "Delta file (input)" };
         var newFileArg = new Argument<string>("newfile") { Description = "New file (output)" };
+        var quietOpt = new Option<bool>("--quiet", "-q") { Description = "Suppress output" };
 
         var command = new Command("bspatch", "Apply a BSDIFF-compatible delta (patch) to an original file and generate an output file")
         {
             oldFileArg,
             deltaFileArg,
             newFileArg,
+            quietOpt,
         };
 
         command.SetAction(parseResult =>
@@ -27,10 +29,16 @@ internal static partial class Commands
             var oldFile = parseResult.GetRequiredValue(oldFileArg);
             var newFile = parseResult.GetRequiredValue(newFileArg);
             var deltaFile = parseResult.GetRequiredValue(deltaFileArg);
-            Console.WriteLine("Applying BsDiff delta between");
-            Console.WriteLine($@"Old file:   ""{oldFile}""");
-            Console.WriteLine($@"Delta file: ""{deltaFile}""");
-            Console.WriteLine();
+            var quiet = parseResult.GetValue(quietOpt);
+            void WriteLine(string line = "")
+            {
+                if (!quiet) Console.WriteLine(line);
+            }
+
+            WriteLine("Applying BsDiff delta between");
+            WriteLine($@"Old file:   ""{oldFile}""");
+            WriteLine($@"Delta file: ""{deltaFile}""");
+            WriteLine();
             try
             {
                 Stopwatch sw;
@@ -45,8 +53,8 @@ internal static partial class Commands
                     Stream OpenPatch(long offset, long length) => fsDelta.CreateViewStream(offset, length, MemoryMappedFileAccess.Read);
                 }
 
-                Console.WriteLine($"Finished in {sw.Elapsed.Humanize()} [{sw.Elapsed}]");
-                Console.WriteLine($@"New file: ""{newFile}""");
+                WriteLine($"Finished in {sw.Elapsed.Humanize()} [{sw.Elapsed}]");
+                WriteLine($@"New file: ""{newFile}""");
             }
             catch
             {

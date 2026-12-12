@@ -12,10 +12,7 @@ using static Constants;
 
 public static class Diff
 {
-    internal static Stream GetEncodingStream(Stream stream, bool output)
-        => output
-            ? new BZip2OutputStream(stream)
-            : new BZip2InputStream(stream);
+    private static Stream GetEncodingStream(Stream stream) => new BZip2OutputStream(stream);
 
     /// <summary>
     /// Creates a BSDIFF-format patch from two byte buffers
@@ -71,9 +68,9 @@ public static class Diff
         using var extraSink = new ArrayPoolBufferWriter<byte>();
 
         {
-            using var ctrlEncStream = GetEncodingStream(ctrlSink.AsStream(), true);
-            using var diffEncStream = GetEncodingStream(diffSink.AsStream(), true);
-            using var extraEncStream = GetEncodingStream(extraSink.AsStream(), true);
+            using var ctrlEncStream = GetEncodingStream(ctrlSink.AsStream());
+            using var diffEncStream = GetEncodingStream(diffSink.AsStream());
+            using var extraEncStream = GetEncodingStream(extraSink.AsStream());
 
             Span<int> I = saOwner.Span;
             suffixSort.Sort(oldData, I[..^1]);

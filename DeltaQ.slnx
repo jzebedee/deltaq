@@ -1,0 +1,32 @@
+<Solution>
+  <Folder Name="/bench/">
+    <Project Path="bench/DeltaQ.Benchmarks/DeltaQ.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/build/">
+    <File Path=".github/workflows/ci.yml" />
+    <File Path=".github/workflows/release.yml" />
+  </Folder>
+  <Folder Name="/fuzz/">
+    <Project Path="fuzz/DeltaQ.Fuzzing/DeltaQ.Fuzzing.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="LICENSE.md" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/DeltaQ.BsDiff/DeltaQ.BsDiff.csproj" />
+    <Project Path="src/DeltaQ.CommandLine/DeltaQ.CommandLine.csproj" />
+    <Project Path="src/DeltaQ.SuffixSorting.Abstractions/DeltaQ.SuffixSorting.Abstractions.csproj" />
+    <Project Path="src/DeltaQ.SuffixSorting.LibDivSufSort/DeltaQ.SuffixSorting.LibDivSufSort.csproj" />
+    <Project Path="src/DeltaQ.SuffixSorting.SAIS/DeltaQ.SuffixSorting.SAIS.csproj" />
+    <Project Path="src/DeltaQ.Utility.Memory/DeltaQ.Utility.Memory.csproj" />
+    <Project Path="src/DeltaQ/DeltaQ.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/DeltaQ.BsDiff.Tests/DeltaQ.BsDiff.Tests.csproj" />
+    <Project Path="test/DeltaQ.SuffixSorting.LibDivSufSort.Tests/DeltaQ.SuffixSorting.LibDivSufSort.Tests.csproj" />
+    <Project Path="test/DeltaQ.SuffixSorting.SAIS.Tests/DeltaQ.SuffixSorting.SAIS.Tests.csproj" />
+    <Project Path="test/DeltaQ.Tests/DeltaQ.Tests.csproj" />
+  </Folder>
+</Solution>
