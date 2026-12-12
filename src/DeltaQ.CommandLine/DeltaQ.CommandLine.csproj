@@ -19,7 +19,7 @@
 
   <ItemGroup>
     <PackageReference Include="Humanizer.Core" Version="3.0.10" />
-    <PackageReference Include="Microsoft.Extensions.CommandLineUtils" Version="1.1.1" />
+    <PackageReference Include="System.CommandLine" Version="3.0.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,7 +33,7 @@
     -->
     <When Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($(DefineConstants), '^(.*;)*FUZZ(;.*)*$'))">
       <ItemGroup>
-        <PackageReference Include="SharpFuzz" Version="1.6.2" />
+        <PackageReference Include="SharpFuzz" Version="2.3.0" />
       </ItemGroup>
       
       <!-- Instrumented fuzz binary, change as needed -->

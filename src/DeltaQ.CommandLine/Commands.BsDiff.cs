@@ -2,8 +2,8 @@
 using DeltaQ.SuffixSorting.LibDivSufSort;
 using DeltaQ.SuffixSorting.SAIS;
 using Humanizer;
-using Microsoft.Extensions.CommandLineUtils;
 using System;
+using System.CommandLine;
 using System.Diagnostics;
 using System.IO;
 
@@ -12,22 +12,33 @@ using static Defaults;
 
 internal static partial class Commands
 {
-    public static Action<CommandLineApplication> BsDiffCommand { get; } = command =>
+    public static Command BsDiffCommand()
     {
-        command.Description = "Generate a BSDIFF-compatible delta (difference) between two files";
-        command.HelpOption(HelpOptions);
-
-        var oldFileArg = command.Argument("[oldfile]", "Original file (input)");
-        var newFileArg = command.Argument("[newfile]", "New file (input)");
-        var deltaFileArg = command.Argument("[deltafile]", "Delta file (output)");
-        var algoArg = command.Option("-ss|--suffix-sort <LIB>", "Suffix sort library: [sais], [divsufsort]", CommandOptionType.SingleValue);
-
-        command.OnExecute(() =>
+        var oldFileArg = new Argument<string>("oldfile") { Description = "Original file (input)" };
+        var newFileArg = new Argument<string>("newfile") { Description = "New file (input)" };
+        var deltaFileArg = new Argument<string>("deltafile") { Description = "Delta file (output)" };
+        var algoOpt = new Option<string>("--suffix-sort", "-ss")
         {
-            var oldFile = oldFileArg.Value;
-            var newFile = newFileArg.Value;
-            var deltaFile = deltaFileArg.Value;
-            ISuffixSort sort = algoArg.Value() switch
+            Description = "Suffix sort library: [sais], [divsufsort]",
+            HelpName = "LIB",
+        };
+        algoOpt.AcceptOnlyFromAmong("sais", "divsufsort");
+
+        var command = new Command("bsdiff", "Generate a BSDIFF-compatible delta (difference) between two files")
+        {
+            oldFileArg,
+            newFileArg,
+            deltaFileArg,
+            algoOpt,
+        };
+
+        command.SetAction(parseResult =>
+        {
+            var oldFile = parseResult.GetRequiredValue(oldFileArg);
+            var newFile = parseResult.GetRequiredValue(newFileArg);
+            var deltaFile = parseResult.GetRequiredValue(deltaFileArg);
+            var algo = parseResult.GetValue(algoOpt);
+            ISuffixSort sort = algo switch
             {
                 "sais" => new SAIS(),
                 "divsufsort" => new LibDivSufSort(),
@@ -36,7 +47,7 @@ internal static partial class Commands
             Console.WriteLine("Generating BsDiff delta between");
             Console.WriteLine($@"Old file: ""{oldFile}""");
             Console.WriteLine($@"New file: ""{newFile}""");
-            if (algoArg.HasValue())
+            if (algo is not null)
             {
                 Console.WriteLine($"with suffix sort {sort.GetType().Name}");
             }
@@ -66,5 +77,7 @@ internal static partial class Commands
             }
             return 0;
         });
-    };
+
+        return command;
+    }
 }
