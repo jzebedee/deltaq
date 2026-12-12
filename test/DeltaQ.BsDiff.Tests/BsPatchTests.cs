@@ -1,6 +1,9 @@
-﻿using DeltaQ.BsDiff;
+using DeltaQ.BsDiff;
+using ICSharpCode.SharpZipLib.BZip2;
+using System;
 using System.IO;
 using System.Security.Cryptography;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace DeltaQ.Tests;
@@ -35,5 +38,124 @@ public class BsPatchTests
         var reconstructedBuffer = reconstructMs.ToArray();
 
         Assert.Equal(newBuffer, reconstructedBuffer);
+    }
+
+    // Malformed patches (found by fuzz/ bspatch target): each must be rejected as corrupt, promptly, without
+    // allocating buffers sized by the lengths the patch declares.
+
+    [Fact]
+    public void BsPatchRejectsAddRunLongerThanDiffBlock()
+        => AssertCorrupt([], MakePatch(newSize: 10, ctrl: Triple(10, 0, 0), diff: [], extra: []));
+
+    [Fact]
+    public void BsPatchRejectsCopyRunLongerThanExtraBlock()
+        => AssertCorrupt([], MakePatch(newSize: 10, ctrl: Triple(0, 10, 0), diff: [], extra: []));
+
+    [Fact]
+    public void BsPatchRejectsAddRunLongerThanOldData()
+        => AssertCorrupt(new byte[4], MakePatch(newSize: 8, ctrl: Triple(8, 0, 0), diff: new byte[8], extra: []));
+
+    [Fact]
+    public void BsPatchRejectsHugeDeclaredRunWithoutHugeAllocation()
+    {
+        const long huge = 1L << 30;
+        long allocated = AssertCorrupt([], MakePatch(newSize: huge, ctrl: Triple(huge, 0, 0), diff: [], extra: []));
+        Assert.True(allocated < 16 * 1024 * 1024, $"allocated {allocated} bytes");
+    }
+
+    [Fact]
+    public void BsPatchRejectsTruncatedControlBlock()
+        => AssertCorrupt(new byte[4], MakePatch(newSize: 8, ctrl: new byte[12], diff: [], extra: []));
+
+    [Fact]
+    public void BsPatchRejectsSeekBeforeStartOfOldData()
+        => AssertCorrupt(new byte[4], MakePatch(newSize: 4, ctrl: [.. Triple(2, 0, -3), .. Triple(2, 0, 0)], diff: new byte[4], extra: []));
+
+    [Fact]
+    public void BsPatchRejectsTruncatedHeader()
+        => AssertCorrupt([], MakePatch(newSize: 1, ctrl: Triple(0, 1, 0), diff: [], extra: [1]).AsSpan(0, 20).ToArray());
+
+    [Fact]
+    public void BsPatchRejectsBlockLengthsPastEndOfPatch()
+    {
+        var patch = MakePatch(newSize: 1, ctrl: Triple(0, 1, 0), diff: [], extra: [1]);
+        WritePackedLong(patch.AsSpan(8), patch.Length); // control block length beyond the patch
+        AssertCorrupt([], patch);
+    }
+
+    /// <summary>
+    /// Applies the patch on a worker thread; returns bytes it allocated (0 on .NET Framework, which cannot measure it).
+    /// Fails if it hangs or does not throw "Corrupt patch".
+    /// </summary>
+    private static long AssertCorrupt(byte[] oldData, byte[] patch)
+    {
+        long allocated = 0;
+        var task = Task.Run(() =>
+        {
+            long before = AllocatedBytes();
+            try
+            {
+                Assert.Throws<InvalidOperationException>(() => Patch.Apply(oldData, patch, new MemoryStream()));
+            }
+            finally
+            {
+                allocated = AllocatedBytes() - before;
+            }
+        });
+        Assert.True(task.Wait(TimeSpan.FromSeconds(30)), "Patch.Apply did not finish");
+        return allocated;
+    }
+
+#if NETFRAMEWORK
+    private static long AllocatedBytes() => 0;
+#else
+    private static long AllocatedBytes() => GC.GetAllocatedBytesForCurrentThread();
+#endif
+
+    private static byte[] Triple(long add, long copy, long seek)
+    {
+        var triple = new byte[24];
+        WritePackedLong(triple, add);
+        WritePackedLong(triple.AsSpan(8), copy);
+        WritePackedLong(triple.AsSpan(16), seek);
+        return triple;
+    }
+
+    private static byte[] MakePatch(long newSize, byte[] ctrl, byte[] diff, byte[] extra)
+    {
+        byte[] c = Compress(ctrl), d = Compress(diff), e = Compress(extra);
+        var patch = new byte[32 + c.Length + d.Length + e.Length];
+        "BSDIFF40"u8.CopyTo(patch);
+        WritePackedLong(patch.AsSpan(8), c.Length);
+        WritePackedLong(patch.AsSpan(16), d.Length);
+        WritePackedLong(patch.AsSpan(24), newSize);
+        c.CopyTo(patch, 32);
+        d.CopyTo(patch, 32 + c.Length);
+        e.CopyTo(patch, 32 + c.Length + d.Length);
+        return patch;
+    }
+
+    private static byte[] Compress(byte[] data)
+    {
+        var ms = new MemoryStream();
+        using (var bz = new BZip2OutputStream(ms) { IsStreamOwner = false })
+        {
+            bz.Write(data, 0, data.Length);
+        }
+        return ms.ToArray();
+    }
+
+    // BSDIFF "offtin" encoding: little-endian magnitude, sign in the top bit
+    private static void WritePackedLong(Span<byte> span, long value)
+    {
+        ulong magnitude = (ulong)Math.Abs(value);
+        for (int i = 0; i < 8; i++)
+        {
+            span[i] = (byte)(magnitude >> (8 * i));
+        }
+        if (value < 0)
+        {
+            span[7] |= 0x80;
+        }
     }
 }
