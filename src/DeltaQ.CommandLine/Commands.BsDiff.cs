@@ -40,12 +40,12 @@ internal static partial class Commands
             var newFile = parseResult.GetRequiredValue(newFileArg);
             var deltaFile = parseResult.GetRequiredValue(deltaFileArg);
             var algo = parseResult.GetValue(algoOpt);
-            ISuffixSort? sort = algo switch
+            ISuffixSort sort = algo switch
             {
                 "sais" => new SAIS(),
                 "gosais" => new GoSAIS(),
                 "divsufsort" => new LibDivSufSort(),
-                _ => null
+                _ => GetDefaultSort()
             };
             var quiet = parseResult.GetValue(quietOpt);
             void WriteLine(string line = "")
@@ -56,14 +56,16 @@ internal static partial class Commands
             WriteLine("Generating BsDiff delta between");
             WriteLine($@"Old file: ""{oldFile}""");
             WriteLine($@"New file: ""{newFile}""");
+            if (algo is not null)
+            {
+                WriteLine($"with suffix sort {sort.GetType().Name}");
+            }
+            WriteLine();
             try
             {
                 Stopwatch sw;
                 {
                     var oldBytes = File.ReadAllBytes(oldFile);
-                    sort ??= GetDefaultSort(oldBytes.Length);
-                    if (algo is not null) WriteLine($"with suffix sort {sort.GetType().Name}");
-                    WriteLine();
                     var newBytes = File.ReadAllBytes(newFile);
                     using var fsDelta = File.Create(deltaFile);
                     sw = Stopwatch.StartNew();
