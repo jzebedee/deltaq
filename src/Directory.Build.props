@@ -9,7 +9,7 @@
 
     <Product>DeltaQ</Product>
     <Authors>jzebedee</Authors>
-    <VersionPrefix>2.1.0</VersionPrefix>
+    <VersionPrefix>2.2.0</VersionPrefix>
     <PackageProjectUrl>https://github.com/jzebedee/deltaq</PackageProjectUrl>
     <PackageIcon>dq.png</PackageIcon>
     <PackageLicenseExpression>RPL-1.5</PackageLicenseExpression>
