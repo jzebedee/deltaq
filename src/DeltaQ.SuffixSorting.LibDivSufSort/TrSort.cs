@@ -3,7 +3,6 @@ using CommunityToolkit.HighPerformance.Buffers;
 using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-
 using Idx = System.Int32;
 using SAPtr = System.Int32;
 
@@ -120,7 +119,7 @@ internal static class TrSort
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Push(SAPtr a, SAPtr b, SAPtr c, Idx d, Idx e)
         {
-            Trace.Assert(Size < Items.Length);
+            Debug.Assert(Size < Items.Length);
             ref TrStackItem item = ref Items[Size++];
             item.a = a;
             item.b = b;
@@ -159,7 +158,6 @@ internal static class TrSort
         TrStack stack = new TrStack(stackOwner.Span);
 
         var ISA = SA[isaOffset..];
-        var ISAd = SA[isadOffset..];
 
         var limit = tr_ilg(last - first);
 
@@ -246,7 +244,6 @@ internal static class TrSort
                                 return;
                             }
                             //JZ: ISAd update point
-                            ISAd = SA[isadOffset..];
                             crosscheck("denny-post");
                         }
                     }
@@ -275,7 +272,6 @@ internal static class TrSort
                                 return;
                             }
                             //JZ: ISAd update point
-                            ISAd = SA[isadOffset..];
                             crosscheck("clap-post");
                         }
                     }
@@ -305,7 +301,6 @@ internal static class TrSort
                         return;
                     }
                     //JZ: ISAd update point
-                    ISAd = SA[isadOffset..];
                 }
                 else
                 {
@@ -347,7 +342,8 @@ internal static class TrSort
                             }
                         }
 
-                        next = ISA[SA[a]] != ISAd[SA[a]] ? tr_ilg(a - first + 1) : -1;
+                        //JZ: ISAd reference point
+                        next = ISA[SA[a]] != SA[isadOffset + SA[a]] ? tr_ilg(a - first + 1) : -1;
                         a += 1;
                         if (a < last)
                         {
@@ -372,7 +368,6 @@ internal static class TrSort
                                 stack.Push(isadOffset, a, last, -3, trlink);
                                 isadOffset += incr;
                                 //JZ: ISAd update point
-                                ISAd = ISAd[incr..];
                                 last = a;
                                 limit = next;
                             }
@@ -389,7 +384,6 @@ internal static class TrSort
                                 {
                                     isadOffset += incr;
                                     //JZ: ISAd update point
-                                    ISAd = ISAd[incr..];
                                     last = a;
                                     limit = next;
                                 }
@@ -417,7 +411,6 @@ internal static class TrSort
                                     return;
                                 }
                                 //JZ: ISAd update point
-                                ISAd = SA[isadOffset..];
                                 crosscheck("1<(last-a) not post");
                                 crosscheck($"were popped: ISAd={isadOffset} first={first} last={last} limit={limit} trlink={trlink}");
                             }
@@ -431,7 +424,6 @@ internal static class TrSort
                             return;
                         }
                         //JZ: ISAd update point
-                        ISAd = SA[isadOffset..];
                         crosscheck("times pop-post");
                         crosscheck($"were popped: ISAd={isadOffset} first={first} last={last} limit={limit} trlink={trlink}");
                     } // end if first < last
@@ -443,7 +435,8 @@ internal static class TrSort
             {
                 crosscheck($"insertionsort last-first={last - first}");
                 SA_dump(SA, "tr_insertionsort(A)");
-                tr_insertionsort(SA, ISAd, first, last);
+                //JZ: ISAd reference point
+                tr_insertionsort(SA, SA[isadOffset..], first, last);
                 SA_dump(SA, "tr_insertionsort(B)");
                 limit = -3;
                 continue;
@@ -463,9 +456,11 @@ internal static class TrSort
                 while (first < a)
                 {
                     // VINCENT
-                    x = ISAd[SA[a]];
+                    //JZ: ISAd reference point
+                    x = SA[isadOffset + SA[a]];
                     b = a - 1;
-                    while ((first <= b) && (ISAd[SA[b]]) == x)
+                    //JZ: ISAd reference point
+                    while ((first <= b) && SA[isadOffset + SA[b]] == x)
                     {
                         SA[b] = ~SA[b];
 
@@ -485,7 +480,8 @@ internal static class TrSort
             a = tr_pivot(SA, isadOffset, first, last);
             crosscheck($"picked pivot {a}");
             SA.Swap(first, a);
-            v = ISAd[SA[first]];
+            //JZ: ISAd reference point
+            v = SA[isadOffset + SA[first]];
 
             // partition
             tr_partition(SA, isadOffset, first, first + 1, last, ref a, ref b, v);
@@ -550,7 +546,6 @@ internal static class TrSort
                                 crosscheck("aaac");
                                 isadOffset += incr;
                                 //JZ: ISAd update point
-                                ISAd = ISAd[incr..];
                                 first = a;
                                 last = b;
                                 limit = next;
@@ -575,7 +570,6 @@ internal static class TrSort
                                 stack.Push(isadOffset, b, last, limit, trlink);
                                 isadOffset += incr;
                                 //JZ: ISAd update point
-                                ISAd = ISAd[incr..];
                                 first = a;
                                 last = b;
                                 limit = next;
@@ -590,7 +584,6 @@ internal static class TrSort
                             stack.Push(isadOffset, first, a, limit, trlink);
                             isadOffset += incr;
                             //JZ: ISAd update point
-                            ISAd = ISAd[incr..];
                             first = a;
                             last = b;
                             limit = next;
@@ -623,7 +616,6 @@ internal static class TrSort
                                 crosscheck("abac");
                                 isadOffset += incr;
                                 //JZ: ISAd update point
-                                ISAd = ISAd[incr..];
                                 first = a;
                                 last = b;
                                 limit = next;
@@ -648,7 +640,6 @@ internal static class TrSort
                                 stack.Push(isadOffset, first, a, limit, trlink);
                                 isadOffset += incr;
                                 //JZ: ISAd update point
-                                ISAd = ISAd[incr..];
                                 first = a;
                                 last = b;
                                 limit = next;
@@ -663,7 +654,6 @@ internal static class TrSort
                             stack.Push(isadOffset, b, last, limit, trlink);
                             isadOffset += incr;
                             //JZ: ISAd update point
-                            ISAd = ISAd[incr..];
                             first = a;
                             last = b;
                             limit = next;
@@ -701,7 +691,6 @@ internal static class TrSort
                                 return;
                             }
                             //JZ: ISAd update point
-                            ISAd = SA[isadOffset..];
                         }
                     }
                     else
@@ -727,7 +716,6 @@ internal static class TrSort
                                 return;
                             }
                             //JZ: ISAd update point
-                            ISAd = SA[isadOffset..];
                             crosscheck("bcc post");
                         }
                     }
@@ -742,7 +730,6 @@ internal static class TrSort
                     limit = tr_ilg(last - first);
                     isadOffset += incr;
                     //JZ: ISAd update point
-                    ISAd = ISAd[incr..];
                 }
                 else
                 {
@@ -757,7 +744,6 @@ internal static class TrSort
                         return;
                     }
                     //JZ: ISAd update point
-                    ISAd = SA[isadOffset..];
                     crosscheck("cb post");
                 }
             }
@@ -771,7 +757,7 @@ internal static class TrSort
     private static SAPtr tr_pivot(Span<int> SA, SAPtr ISAd, SAPtr first, SAPtr last)
     {
         Idx t = last - first;
-        SAPtr middle = first + t / 2;
+        SAPtr middle = first + (t >> 1);
 
         if (t <= 512)
         {
@@ -876,14 +862,14 @@ internal static class TrSort
         if ((size % 2) == 0)
         {
             m -= 1;
-            if (ISAd[SA[m / 2]] < ISAd[SA[m]])
+            if (ISAd[SA[m >> 1]] < ISAd[SA[m]])
             {
-                SA_top.Swap(first + m, first + (m / 2));
+                SA_top.Swap(first + m, first + (m >> 1));
             }
         }
 
         // LISA
-        for (i = (m / 2) - 1; i >= 0; i--)
+        for (i = (m >> 1) - 1; i >= 0; i--)
         {
             crosscheck($"LISA i={i}");
             tr_fixdown(ISAd, SA, i, m);

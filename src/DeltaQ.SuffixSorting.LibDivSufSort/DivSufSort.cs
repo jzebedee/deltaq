@@ -17,7 +17,10 @@ internal static class DivSufSort
 
     public static void divsufsort(Text T, Span<int> SA)
     {
-        Trace.Assert(T.Length == SA.Length);
+        if (T.Length != SA.Length)
+        {
+            ThrowHelper();
+        }
 
         switch (T.Length)
         {
@@ -26,14 +29,7 @@ internal static class DivSufSort
                 SA[0] = 0;
                 return;
             case 2:
-                if (T[0] < T[1])
-                {
-                    (stackalloc[] { 0, 1 }).CopyTo(SA);
-                }
-                else
-                {
-                    (stackalloc[] { 1, 0 }).CopyTo(SA);
-                }
+                (SA[0], SA[1]) = T[0] < T[1] ? (0, 1) : (1, 0);
                 return;
         }
 
@@ -47,6 +43,8 @@ internal static class DivSufSort
         var m = sort_typeBstar(T, SA, A, B);
         construct_SA(T, SA, A, B, m);
     }
+
+    private static void ThrowHelper() => throw new ArgumentException("Text and suffix buffers should have the same length");
 
     private static void construct_SA(Text T, Span<int> SA, Span<int> A, Span<int> B, int m)
     {
@@ -65,7 +63,7 @@ internal static class DivSufSort
             while (0 <= c1)
             {
                 // Scan the suffix array from right to left
-                i = Bstar[(c1, c1 + 1)];
+                i = Bstar[c1, c1 + 1];
                 j = A[c1 + 1] - 1;
                 k = 0;
                 c2 = -1;
@@ -75,9 +73,9 @@ internal static class DivSufSort
                     s = SA[j];
                     if (0 < s)
                     {
-                        Trace.Assert(T[s] == c1);
-                        Trace.Assert((s + 1) < n);
-                        Trace.Assert(T[s] <= T[s + 1]);
+                        Debug.Assert(T[s] == c1);
+                        Debug.Assert((s + 1) < n);
+                        Debug.Assert(T[s] <= T[s + 1]);
 
                         SA[j] = ~s;
                         s -= 1;
@@ -90,18 +88,18 @@ internal static class DivSufSort
                         {
                             if (0 <= c2)
                             {
-                                Bb[(c2, c1)] = k;
+                                Bb[c2, c1] = k;
                             }
                             c2 = c0;
-                            k = Bb[(c2, c1)];
+                            k = Bb[c2, c1];
                         }
-                        Trace.Assert(k < j);
+                        Debug.Assert(k < j);
                         SA[k] = s;
                         k -= 1;
                     }
                     else
                     {
-                        Trace.Assert(((s == 0) && (T[s] == c1)) || (s < 0));
+                        Debug.Assert(((s == 0) && (T[s] == c1)) || (s < 0));
                         SA[j] = ~s;
                     }
 
@@ -130,7 +128,7 @@ internal static class DivSufSort
                 s = SA[i];
                 if (0 < s)
                 {
-                    Trace.Assert(T[s - 1] >= T[s]);
+                    Debug.Assert(T[s - 1] >= T[s]);
                     s -= 1;
                     c0 = T[s];
                     if ((s == 0) || (T[s - 1] < c0))
@@ -143,13 +141,13 @@ internal static class DivSufSort
                         c2 = c0;
                         k = A[c2];
                     }
-                    Trace.Assert(i < k);
+                    Debug.Assert(i < k);
                     SA[k] = s;
                     k += 1;
                 }
                 else
                 {
-                    Trace.Assert(s < 0);
+                    Debug.Assert(s < 0);
                     SA[i] = ~s;
                 }
 
@@ -164,10 +162,10 @@ internal static class DivSufSort
     {
         private readonly Span<int> B = B;
 
-        public readonly ref int this[(int c0, int c1) index]
+        public ref int this[int c0, int c1]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => ref B[(index.c0 << 8) | index.c1];
+            get => ref B[(c0 << 8) | c1];
         }
     }
 
@@ -176,10 +174,10 @@ internal static class DivSufSort
     {
         private readonly Span<int> B = B;
 
-        public readonly ref int this[(int c0, int c1) index]
+        public ref int this[int c0, int c1]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => ref B[(index.c1 << 8) | index.c0];
+            get => ref B[(c1 << 8) | c0];
         }
     }
 
@@ -227,7 +225,7 @@ internal static class DivSufSort
             if (0 <= i)
             {
                 // type B* suffix
-                Bstar[(c0, c1)] += 1;
+                Bstar[c0, c1] += 1;
 
                 m -= 1;
                 SA[m] = i;
@@ -252,7 +250,7 @@ internal static class DivSufSort
                     }
 
                     // body
-                    Bb[(c0, c1)] += 1;
+                    Bb[c0, c1] += 1;
 
                     // iter
                     i -= 1;
@@ -274,13 +272,13 @@ internal static class DivSufSort
                 // body
                 t = i + A[c0];
                 A[c0] = i + j; // start point
-                i = t + Bb[(c0, c0)];
+                i = t + Bb[c0, c0];
 
                 for (c1 = c0 + 1; c1 < ALPHABET_SIZE; c1++)
                 {
-                    j += Bstar[(c0, c1)];
-                    Bstar[(c0, c1)] = j; // end point
-                    i += Bb[(c0, c1)];
+                    j += Bstar[c0, c1];
+                    Bstar[c0, c1] = j; // end point
+                    i += Bb[c0, c1];
                 }
             }
         }
@@ -296,14 +294,14 @@ internal static class DivSufSort
                 t = SA[PAb + i];
                 c0 = T[t];
                 c1 = T[t + 1];
-                Bstar[(c0, c1)] -= 1;
-                SA[Bstar[(c0, c1)]] = i;
+                Bstar[c0, c1] -= 1;
+                SA[Bstar[c0, c1]] = i;
             }
             t = SA[PAb + m - 1];
             c0 = T[t];
             c1 = T[t + 1];
-            Bstar[(c0, c1)] -= 1;
-            SA[Bstar[(c0, c1)]] = m - 1;
+            Bstar[c0, c1] -= 1;
+            SA[Bstar[c0, c1]] = m - 1;
 
             // Sort the type B* substrings using sssort.
             SAPtr buf = m;
@@ -319,7 +317,7 @@ internal static class DivSufSort
                 while (c0 < c1)
                 {
                     // body (inner)
-                    i = Bstar[(c0, c1)];
+                    i = Bstar[c0, c1];
 
                     if (1 < (j - i))
                     {
@@ -346,10 +344,7 @@ internal static class DivSufSort
                     j = i;
                     while (true)
                     {
-                        {
-                            var SAi = SA[i];
-                            SA[ISAb + SAi] = i;
-                        }
+                        SA[ISAb + SA[i]] = i;
 
                         i -= 1;
                         if (!((0 <= i) && (0 <= SA[i])))
@@ -448,17 +443,14 @@ internal static class DivSufSort
                         }
 
                         j -= 1;
-                        {
-                            var pos = SA[ISAb + j];
-                            SA[pos] = (t == 0 || (1 < (t - i))) ? t : ~t;
-                        }
+                        SA[SA[ISAb + j]] = (t == 0 || (1 < (t - i))) ? t : ~t;
                     }
                 }
             } // End: Set the sorted order of type B* suffixes
 
             // Calculate the index of start/end point of each bucket
             {
-                Bb[(ALPHABET_SIZE - 1, ALPHABET_SIZE - 1)] = n; // end point
+                Bb[ALPHABET_SIZE - 1, ALPHABET_SIZE - 1] = n; // end point
 
                 // init
                 c0 = ALPHABET_SIZE - 2;
@@ -472,14 +464,14 @@ internal static class DivSufSort
                     c1 = ALPHABET_SIZE - 1;
                     while (c0 < c1)
                     {
-                        t = i - Bb[(c0, c1)];
-                        Bb[(c0, c1)] = i; // end point
+                        t = i - Bb[c0, c1];
+                        Bb[c0, c1] = i; // end point
 
                         // Move all type B* suffixes to the correct position
                         {
                             // init
                             i = t;
-                            j = Bstar[(c0, c1)];
+                            j = Bstar[c0, c1];
 
                             while (j <= k)
                             {
@@ -494,8 +486,8 @@ internal static class DivSufSort
                         // iter
                         c1 -= 1;
                     }
-                    Bstar[(c0, c0 + 1)] = i - Bb[(c0, c0)] + 1;
-                    Bb[(c0, c0)] = i; // end point
+                    Bstar[c0, c0 + 1] = i - Bb[c0, c0] + 1;
+                    Bb[c0, c0] = i; // end point
 
                     // iter
                     c0 -= 1;
