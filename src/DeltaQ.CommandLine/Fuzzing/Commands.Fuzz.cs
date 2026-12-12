@@ -1,24 +1,20 @@
 ﻿using DeltaQ.CommandLine.Fuzzing;
-using DeltaQ.SuffixSorting.LibDivSufSort;
 using DeltaQ.SuffixSorting.SAIS;
-using Microsoft.Extensions.CommandLineUtils;
-using Microsoft.Toolkit.HighPerformance.Buffers;
 using SharpFuzz;
 using System;
+using System.CommandLine;
 using System.IO;
 
 namespace DeltaQ.CommandLine;
-using static Defaults;
 using static SuffixSortingVerifier;
 
 internal static partial class Commands
 {
-    public static Action<CommandLineApplication> FuzzCommand { get; } = command =>
+    public static Command FuzzCommand()
     {
-        command.Description = "Fuzzit";
-        command.HelpOption(HelpOptions);
+        var command = new Command("fuzz", "Fuzzit");
 
-        command.OnExecute(() =>
+        command.SetAction(_ =>
         {
             Fuzzer.Run((Stream s) =>
             {
@@ -38,5 +34,7 @@ internal static partial class Commands
             });
             return 0;
         });
-    };
+
+        return command;
+    }
 }

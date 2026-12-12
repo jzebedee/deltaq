@@ -1,42 +1,23 @@
 ﻿using System;
+using System.CommandLine;
 using DeltaQ.CommandLine;
-using Microsoft.Extensions.CommandLineUtils;
-using static DeltaQ.CommandLine.Defaults;
 
-// Description of the application
-var app = new CommandLineApplication()
+var root = new RootCommand("DeltaQ binary diff and patch tool")
 {
-    Name = "dq",
-    FullName = "DeltaQ",
-    Description = "DeltaQ binary diff and patch tool"
+#if FUZZ
+    Commands.FuzzCommand(),
+#endif
+    Commands.BsDiffCommand(),
+    Commands.BsPatchCommand(),
 };
 
-app.HelpOption(HelpOptions);
-app.VersionOption("--version", typeof(Program).Assembly.GetName().Version!.ToString());
-
-//No args
-app.OnExecute(() =>
+// No subcommand
+root.SetAction(_ =>
 {
-    app.ShowRootCommandFullNameAndVersion();
-    app.ShowHint();
+    Console.WriteLine($"DeltaQ {typeof(Program).Assembly.GetName().Version}");
+    Console.WriteLine();
+    Console.WriteLine("Specify --help for a list of available options and commands.");
     return 0;
 });
 
-#if FUZZ
-app.Command("fuzz", Commands.FuzzCommand);
-#endif
-
-app.Command("bsdiff", Commands.BsDiffCommand);
-app.Command("bspatch", Commands.BsPatchCommand);
-
-try
-{
-    return app.Execute(args);
-}
-catch (CommandParsingException ex)
-{
-    Console.Error.WriteLine(ex.Message);
-    Console.Error.WriteLine();
-    app.ShowHelp();
-    return -1;
-}
+return root.Parse(args).Invoke();

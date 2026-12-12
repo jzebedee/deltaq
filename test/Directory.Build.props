@@ -3,29 +3,24 @@
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
   <PropertyGroup>
-    <TargetFrameworks>net462;net10.0;net11.0</TargetFrameworks>
+    <!--
+      xunit.v3 requires net472+; the net472 test host still binds the libraries' net462 assets,
+      so the .NET Framework build stays covered.
+    -->
+    <TargetFrameworks>net472;net10.0;net11.0</TargetFrameworks>
     <IsPackable>false</IsPackable>
+    <!-- xunit.v3 test projects are self-hosting Microsoft.Testing.Platform executables -->
+    <OutputType>Exe</OutputType>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-    <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="coverlet.collector" Version="10.1.1">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="coverlet.MTP" Version="10.1.1" />
   </ItemGroup>
 
-  <!-- xunit.runner.visualstudio 3.x requires net472+; 2.8.x is the last line supporting net462 -->
-  <ItemGroup>
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" Condition="'$(TargetFrameworkIdentifier)' != '.NETFramework'">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework'">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
+  <!-- coverlet.MTP pulls vulnerable System.Text.Json 10.0.14 (CVE-2026-128145, CVE-2026-136570) on .NET Framework; inbox elsewhere -->
+  <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework'">
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
   </ItemGroup>
 
 </Project>

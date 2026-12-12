@@ -1,29 +1,32 @@
 ﻿using Humanizer;
-using Microsoft.Extensions.CommandLineUtils;
 using System;
+using System.CommandLine;
 using System.Diagnostics;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 
 namespace DeltaQ.CommandLine;
-using static Defaults;
 
 internal static partial class Commands
 {
-    public static Action<CommandLineApplication> BsPatchCommand { get; } = command =>
+    public static Command BsPatchCommand()
     {
-        command.Description = "Apply a BSDIFF-compatible delta (patch) to an original file and generate an output file";
-        command.HelpOption(HelpOptions);
+        var oldFileArg = new Argument<string>("oldfile") { Description = "Original file (input)" };
+        var deltaFileArg = new Argument<string>("deltafile") { Description = "Delta file (input)" };
+        var newFileArg = new Argument<string>("newfile") { Description = "New file (output)" };
 
-        var oldFileArg = command.Argument("[oldfile]", "Original file (input)");
-        var deltaFileArg = command.Argument("[deltafile]", "Delta file (input)");
-        var newFileArg = command.Argument("[newfile]", "New file (output)");
-
-        command.OnExecute(() =>
+        var command = new Command("bspatch", "Apply a BSDIFF-compatible delta (patch) to an original file and generate an output file")
         {
-            var oldFile = oldFileArg.Value;
-            var newFile = newFileArg.Value;
-            var deltaFile = deltaFileArg.Value;
+            oldFileArg,
+            deltaFileArg,
+            newFileArg,
+        };
+
+        command.SetAction(parseResult =>
+        {
+            var oldFile = parseResult.GetRequiredValue(oldFileArg);
+            var newFile = parseResult.GetRequiredValue(newFileArg);
+            var deltaFile = parseResult.GetRequiredValue(deltaFileArg);
             Console.WriteLine("Applying BsDiff delta between");
             Console.WriteLine($@"Old file:   ""{oldFile}""");
             Console.WriteLine($@"Delta file: ""{deltaFile}""");
@@ -52,5 +55,7 @@ internal static partial class Commands
             }
             return 0;
         });
-    };
+
+        return command;
+    }
 }
