@@ -107,9 +107,9 @@ public static class Patch
             compressedExtraStream = openPatchStream(HeaderSize + controlLength + diffLength, 0);
 
         // decompress each part (to read it)
-        ctrl = Diff.GetEncodingStream(compressedControlStream, false);
-        diff = Diff.GetEncodingStream(compressedDiffStream, false);
-        extra = Diff.GetEncodingStream(compressedExtraStream, false);
+        ctrl = PatchBlockStream.Open(compressedControlStream);
+        diff = PatchBlockStream.Open(compressedDiffStream);
+        extra = PatchBlockStream.Open(compressedExtraStream);
 
         return newSize;
 
