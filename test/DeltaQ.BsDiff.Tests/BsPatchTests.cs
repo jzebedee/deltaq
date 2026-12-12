@@ -44,54 +44,54 @@ public class BsPatchTests
     // allocating buffers sized by the lengths the patch declares.
 
     [Fact]
-    public void BsPatchRejectsAddRunLongerThanDiffBlock()
+    public Task BsPatchRejectsAddRunLongerThanDiffBlock()
         => AssertCorrupt([], MakePatch(newSize: 10, ctrl: Triple(10, 0, 0), diff: [], extra: []));
 
     [Fact]
-    public void BsPatchRejectsCopyRunLongerThanExtraBlock()
+    public Task BsPatchRejectsCopyRunLongerThanExtraBlock()
         => AssertCorrupt([], MakePatch(newSize: 10, ctrl: Triple(0, 10, 0), diff: [], extra: []));
 
     [Fact]
-    public void BsPatchRejectsAddRunLongerThanOldData()
+    public Task BsPatchRejectsAddRunLongerThanOldData()
         => AssertCorrupt(new byte[4], MakePatch(newSize: 8, ctrl: Triple(8, 0, 0), diff: new byte[8], extra: []));
 
     [Fact]
-    public void BsPatchRejectsHugeDeclaredRunWithoutHugeAllocation()
+    public async Task BsPatchRejectsHugeDeclaredRunWithoutHugeAllocation()
     {
         const long huge = 1L << 30;
-        long allocated = AssertCorrupt([], MakePatch(newSize: huge, ctrl: Triple(huge, 0, 0), diff: [], extra: []));
+        long allocated = await AssertCorrupt([], MakePatch(newSize: huge, ctrl: Triple(huge, 0, 0), diff: [], extra: []));
         Assert.True(allocated < 16 * 1024 * 1024, $"allocated {allocated} bytes");
     }
 
     [Fact]
-    public void BsPatchRejectsTruncatedControlBlock()
+    public Task BsPatchRejectsTruncatedControlBlock()
         => AssertCorrupt(new byte[4], MakePatch(newSize: 8, ctrl: new byte[12], diff: [], extra: []));
 
     [Fact]
-    public void BsPatchRejectsSeekBeforeStartOfOldData()
+    public Task BsPatchRejectsSeekBeforeStartOfOldData()
         => AssertCorrupt(new byte[4], MakePatch(newSize: 4, ctrl: [.. Triple(2, 0, -3), .. Triple(2, 0, 0)], diff: new byte[4], extra: []));
 
     [Fact]
-    public void BsPatchRejectsTruncatedHeader()
+    public Task BsPatchRejectsTruncatedHeader()
         => AssertCorrupt([], MakePatch(newSize: 1, ctrl: Triple(0, 1, 0), diff: [], extra: [1]).AsSpan(0, 20).ToArray());
 
     [Fact]
-    public void BsPatchRejectsBlockLengthsPastEndOfPatch()
+    public Task BsPatchRejectsBlockLengthsPastEndOfPatch()
     {
         var patch = MakePatch(newSize: 1, ctrl: Triple(0, 1, 0), diff: [], extra: [1]);
         WritePackedLong(patch.AsSpan(8), patch.Length); // control block length beyond the patch
-        AssertCorrupt([], patch);
+        return AssertCorrupt([], patch);
     }
 
     // bspatch fuzz finding: SharpZipLib's BZip2 decoder throws IndexOutOfRangeException on this control block
     private const string FuzzCrashPatch = "QlNESUZGNDAtAAAAAAAAAGgAAAAAAAAAQwQAAAAAAABCWmg5MUFZJlNZFgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoF7IAAADZABEABAACAAgACGaaDNNAqPF3JFOFCQFqBeyAEJaaDkxQVkmU1kjzbzkAAAC/e/BpUJRAECCAAAEQAAAAigAEgAgAAQQECAAEAARIABBBIeoDJoPJNihQADQAAJfrVK0S3nDrDLSogIC5ADkKlQg+La8gszHDGcSgvxdyRThQkCPNvOQQlpoORdyRThQkAAAAAA=";
 
     [Fact]
-    public void BsPatchRejectsFuzzFoundCorruptCompressedBlock()
+    public Task BsPatchRejectsFuzzFoundCorruptCompressedBlock()
         => AssertCorrupt([], Convert.FromBase64String(FuzzCrashPatch));
 
     [Fact]
-    public void BsPatchRejectsEveryCorruptedOrTruncatedPatchCleanly()
+    public async Task BsPatchRejectsEveryCorruptedOrTruncatedPatchCleanly()
     {
         var oldData = GetRandomFilledBuffer(0x200);
         var newData = (byte[])oldData.Clone();
@@ -100,7 +100,7 @@ public class BsPatchTests
         Diff.Create(oldData, newData, ms, new SuffixSorting.SAIS.SAIS());
         var patch = ms.ToArray();
 
-        var task = Task.Run(() =>
+        await WithinTimeout(TimeSpan.FromSeconds(60), () =>
         {
             for (int i = 0; i < patch.Length; i++)
             {
@@ -110,8 +110,6 @@ public class BsPatchTests
                 ApplyOrRejectAsCorrupt(oldData, patch.AsSpan(0, i).ToArray());
             }
         });
-        Assert.True(task.Wait(TimeSpan.FromSeconds(60)), "Patch.Apply did not finish");
-        task.GetAwaiter().GetResult();
 
         static void ApplyOrRejectAsCorrupt(byte[] oldData, byte[] patch)
         {
@@ -129,10 +127,10 @@ public class BsPatchTests
     /// Applies the patch on a worker thread; returns bytes it allocated (0 on .NET Framework, which cannot measure it).
     /// Fails if it hangs or does not throw "Corrupt patch".
     /// </summary>
-    private static long AssertCorrupt(byte[] oldData, byte[] patch)
+    private static async Task<long> AssertCorrupt(byte[] oldData, byte[] patch)
     {
         long allocated = 0;
-        var task = Task.Run(() =>
+        await WithinTimeout(TimeSpan.FromSeconds(30), () =>
         {
             long before = AllocatedBytes();
             try
@@ -144,8 +142,17 @@ public class BsPatchTests
                 allocated = AllocatedBytes() - before;
             }
         });
-        Assert.True(task.Wait(TimeSpan.FromSeconds(30)), "Patch.Apply did not finish");
         return allocated;
+    }
+
+    /// <summary>Runs <paramref name="action"/> on a worker thread so a hang fails the test instead of stalling the run.</summary>
+    private static async Task WithinTimeout(TimeSpan timeout, Action action)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var work = Task.Run(action, cancellationToken);
+        var finished = await Task.WhenAny(work, Task.Delay(timeout, cancellationToken));
+        Assert.True(finished == work, "Patch.Apply did not finish");
+        await work;
     }
 
 #if NETFRAMEWORK
