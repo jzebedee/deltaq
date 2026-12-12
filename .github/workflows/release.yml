@@ -3,6 +3,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      verify_nuget_login:
+        description: Verify NuGet.org trusted publishing without publishing packages
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,12 +47,13 @@ jobs:
       run: bash .github/scripts/push-packages.sh dry-run pkg
 
   publish:
-    if: github.event_name == 'release' && !github.event.release.prerelease
+    if: (github.event_name == 'release' && !github.event.release.prerelease) || (github.event_name == 'workflow_dispatch' && inputs.verify_nuget_login)
     needs: pack
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+      id-token: write
     environment: package-release
     steps:
     - uses: actions/checkout@v7
@@ -62,19 +68,18 @@ jobs:
       with:
         name: release-symbols
         path: pkg
-    - name: Verify NuGet key is configured
-      env:
-        NUGET_API_KEY: ${{ secrets.DELTAQ_NUGET_TOKEN }}
-      run: |
-        if [[ -z "$NUGET_API_KEY" ]]; then
-          echo 'Configure DELTAQ_NUGET_TOKEN in the package-release environment.' >&2
-          exit 1
-        fi
+    - name: Sign in to NuGet.org with trusted publishing
+      uses: NuGet/login@v1
+      id: nuget-login
+      with:
+        user: ${{ vars.NUGET_USER }}
     - name: Publish to GitHub Packages
+      if: github.event_name == 'release'
       env:
         NUGET_API_KEY: ${{ secrets.GITHUB_TOKEN }}
       run: bash .github/scripts/push-packages.sh github pkg
     - name: Publish to NuGet.org
+      if: github.event_name == 'release'
       env:
-        NUGET_API_KEY: ${{ secrets.DELTAQ_NUGET_TOKEN }}
+        NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
       run: bash .github/scripts/push-packages.sh nuget pkg
