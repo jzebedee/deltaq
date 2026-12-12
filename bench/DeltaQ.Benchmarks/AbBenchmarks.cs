@@ -32,6 +32,11 @@ public class AbBenchmarks
     private readonly ISuffixSort _goSais = new GoSAIS();
     private readonly ISuffixSort _ldss = new LibDivSufSort();
 
+    // The CLI's default sort: AdaptiveSuffixSort where the tree has it, else LibDivSufSort (the pre-adaptive default)
+    private readonly ISuffixSort _cliDefault = Type.GetType("DeltaQ.AdaptiveSuffixSort, DeltaQ") is { } adaptive
+        ? (ISuffixSort)Activator.CreateInstance(adaptive)!
+        : new LibDivSufSort();
+
     [GlobalSetup]
     public void Setup()
     {
@@ -48,6 +53,7 @@ public class AbBenchmarks
     [Benchmark] public void sais() => _sais.Sort(_text).Dispose();
     [Benchmark] public void go_sais() => _goSais.Sort(_text).Dispose();
     [Benchmark] public void ldss() => _ldss.Sort(_text).Dispose();
+    [Benchmark] public void cli_default_sort() => _cliDefault.Sort(_text).Dispose();
 
     [Benchmark]
     public void bsdiff_create()
