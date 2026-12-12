@@ -12,7 +12,7 @@
     <VersionPrefix>2.1.0</VersionPrefix>
     <PackageProjectUrl>https://github.com/jzebedee/deltaq</PackageProjectUrl>
     <PackageIcon>dq.png</PackageIcon>
-    <PackageLicenseExpression>RPL-1.5</PackageLicenseExpression>
+    <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
 
     <!-- Source Link (built into the SDK) -->
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -33,6 +33,7 @@
   <!-- NuGet Icon -->
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)../assets/dq.png" Link="dq.png" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)../LICENSE.md" Link="LICENSE.md" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 
 </Project>
