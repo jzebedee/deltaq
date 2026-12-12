@@ -14,7 +14,12 @@ public class AbBenchmarks
 {
     private const int Seed = 63 * 13 * 63 * 13;
 
-    [Params("random-256", "random-4K", "random-32K", "random-1M", "repetitive-1M")]
+    /// <summary>Inputs to run; <c>DELTAQ_AB_INPUTS</c> (comma-separated) narrows or extends the default set.</summary>
+    public static IEnumerable<string> Inputs =>
+        Environment.GetEnvironmentVariable("DELTAQ_AB_INPUTS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        ?? ["random-256", "random-4K", "random-32K", "random-1M", "repetitive-1M"];
+
+    [ParamsSource(nameof(Inputs))]
     public string Input { get; set; } = "";
 
     private byte[] _text = [];
@@ -61,24 +66,21 @@ public class AbBenchmarks
     internal static byte[] MakeInput(string name, int seed)
     {
         var rand = new Random(seed);
-        switch (name)
+        var dash = name.IndexOf('-');
+        var kind = name[..dash];
+        var size = ParseSize(name[(dash + 1)..]);
+        switch (kind)
         {
-            case "random-256":
-                return Random(rand, 256);
-            case "random-4K":
-                return Random(rand, 4 * 1024);
-            case "random-32K":
-                return Random(rand, 32 * 1024);
-            case "random-1M":
-                return Random(rand, 1024 * 1024);
-            case "repetitive-1M":
+            case "random":
+                return Random(rand, size);
+            case "repetitive":
                 {
                     // 4 KiB block repeated with ~1% byte mutations: long repeats exercise the deep sort paths
                     var block = Random(rand, 4 * 1024);
-                    var buf = new byte[1024 * 1024];
+                    var buf = new byte[size];
                     for (int i = 0; i < buf.Length; i += block.Length)
                     {
-                        block.AsSpan().CopyTo(buf.AsSpan(i));
+                        block.AsSpan(0, Math.Min(block.Length, buf.Length - i)).CopyTo(buf.AsSpan(i));
                     }
                     for (int i = 0; i < buf.Length / 100; i++)
                     {
@@ -89,6 +91,13 @@ public class AbBenchmarks
             default:
                 throw new ArgumentOutOfRangeException(nameof(name), name, null);
         }
+
+        static int ParseSize(string s) => s[^1] switch
+        {
+            'K' => int.Parse(s[..^1]) * 1024,
+            'M' => int.Parse(s[..^1]) * 1024 * 1024,
+            _ => int.Parse(s),
+        };
     }
 
     /// <summary>Old-to-new edit: scattered byte changes plus an insertion and a deletion.</summary>
