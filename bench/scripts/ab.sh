@@ -15,7 +15,16 @@ cd "$repo/bench/DeltaQ.Benchmarks/bin/Release/net11.0"
 mkdir -p "$out"
 ./DeltaQ.Benchmarks.exe ab "$base" "$cand" --disasm-depth "$depth" --filter "$filter" --artifacts "$art" ${DELTAQ_AB_ARGS:-} > "$art/console.log" 2>&1 || { tail -n 60 "$art/console.log"; exit 1; }
 tail -n 60 "$art/console.log"
-cp "$art"/results/*-report-github.md "$out/report.md"
-python "$repo/bench/scripts/asm_branches.py" "$art"/results/*-asm.md --filter "$asmfilter" > "$out/branches.md"
+# BenchmarkDotNet 0.16.0-preview.2 sometimes loses the results directory before exporting; fall back to the console table
+if ls "$art"/results/*-report-github.md >/dev/null 2>&1; then
+  cp "$art"/results/*-report-github.md "$out/report.md"
+else
+  awk '/^\| Method /{t=1} t && !/^\|/{exit} t' "$art/console.log" > "$out/report.md"
+fi
+if ls "$art"/results/*-asm.md >/dev/null 2>&1; then
+  python "$repo/bench/scripts/asm_branches.py" "$art"/results/*-asm.md --filter "$asmfilter" > "$out/branches.md"
+else
+  echo "Disassembly export lost (BenchmarkDotNet results directory missing at export)." > "$out/branches.md"
+fi
 cat "$out/branches.md"
 rm -rf "$art"

@@ -175,6 +175,23 @@ dev WIP. Not a performance change; kept because it is a correct documentation up
 `cand/adaptive-sort` and `cand/license-update` without conflicts. `dotnet build -c Release`: 0 errors;
 `dotnet test -c Release`: 273 passed, 0 failed. The kept branches stay as separate local branches; none is pushed.
 
+Whole-tree A/B (`bench/results/consolidated`, every benchmark, single launch) against the baseline:
+
+| Benchmark | random-256 | random-4K | random-32K | random-1M | repetitive-1M |
+|---|---|---|---|---|---|
+| `ldss` | Faster 0.77 | Same 0.95 | Faster 0.88 | Faster 0.88 | Slower 1.13 → **Faster 0.79** (3 launches) |
+| `cli_default_sort` | Faster 0.03 | Faster 0.46 | Faster 0.84 | Faster 0.90 | Faster 0.83 |
+| `bsdiff_create` | Same | Same | Same | Same 0.96 | Faster 0.89 |
+| `bsdiff_apply` | Slower 1.28 → **Same 1.01** (3 launches) | Same | Same | Faster 0.94 | Faster 0.88 |
+| `sais`, `go_sais` (unchanged code, control) | Same | Same | Same | Same | Same |
+
+The two single-launch `Slower` cells contradicted other evidence: `cli_default_sort` runs the same LibDivSufSort
+code on repetitive-1M and was `Faster`, and the random-256 `bsdiff_apply` baseline (1.06 ± 0.14 ms) disagreed with
+earlier runs (1.48 ms). Re-run with `--launchCount 3` (`consolidated-confirm-ldss`, `consolidated-confirm-apply`)
+neither regression reproduces. BenchmarkDotNet 0.16.0-preview.2 lost its results directory before export in
+this run, so the table was recovered from the console log and no disassembly table exists for it; `ab.sh` now
+falls back the same way.
+
 ### Measurement noise
 
 random-4K came out `Slower` for three different candidates while other small inputs did not, and each job runs
